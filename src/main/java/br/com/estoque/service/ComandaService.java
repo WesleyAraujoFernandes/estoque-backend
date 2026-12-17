@@ -1,0 +1,245 @@
+package br.com.estoque.service;
+
+import br.com.estoque.domain.*;
+import br.com.estoque.dto.ComandaDtos.*;
+import br.com.estoque.dto.PageResponse;
+import br.com.estoque.exception.ConflitoException;
+import br.com.estoque.exception.RecursoNaoEncontradoException;
+import br.com.estoque.exception.RegraNegocioException;
+import br.com.estoque.repository.ComandaRepository;
+import br.com.estoque.repository.ProdutoRepository;
+import br.com.estoque.repository.UsuarioRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+@Service
+@Transactional(readOnly = true)
+public class ComandaService {
+
+    private final ComandaRepository comandaRepository;
+    private final ProdutoRepository produtoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final MovimentacaoService movimentacaoService;
+    private final EntityManager entityManager;
+    private final ZoneId zona;
+
+    public ComandaService(ComandaRepository comandaRepository, ProdutoRepository produtoRepository,
+            UsuarioRepository usuarioRepository, MovimentacaoService movimentacaoService,
+            EntityManager entityManager, @Value("${app.zona:America/Sao_Paulo}") String zona) {
+        this.comandaRepository = comandaRepository;
+        this.produtoRepository = produtoRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.movimentacaoService = movimentacaoService;
+        this.entityManager = entityManager;
+        this.zona = ZoneId.of(zona);
+    }
+
+    public List<ComandaResumo> listarAbertas() {
+        return comandaRepository.findByStatusOrderByNumeroAsc(StatusComanda.ABERTA).stream()
+                .map(ComandaResumo::deAberta)
+                .toList();
+    }
+
+    /** Histórico de comandas fechadas e canceladas, filtrando pela data de encerramento. */
+    public PageResponse<ComandaResumo> listarEncerradas(StatusComanda status, Integer numero,
+            LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
+        if (status == StatusComanda.ABERTA) {
+            throw new RegraNegocioException("Para comandas abertas use /api/comandas/abertas");
+        }
+        if (dataInicio != null && dataFim != null && dataFim.isBefore(dataInicio)) {
+            throw new RegraNegocioException("Data final não pode ser anterior à data inicial");
+        }
+        Specification<Comanda> spec = (root, query, cb) -> {
+            List<Predicate> ps = new ArrayList<>();
+            ps.add(status != null
+                    ? cb.equal(root.get("status"), status)
+                    : cb.notEqual(root.get("status"), StatusComanda.ABERTA));
+            if (numero != null) {
+                ps.add(cb.equal(root.get("numero"), numero));
+            }
+            if (dataInicio != null) {
+                ps.add(cb.greaterThanOrEqualTo(root.<OffsetDateTime>get("encerradaEm"), inicioDoDia(dataInicio)));
+            }
+            if (dataFim != null) {
+                ps.add(cb.lessThan(root.<OffsetDateTime>get("encerradaEm"), inicioDoDia(dataFim.plusDays(1))));
+            }
+            return cb.and(ps.toArray(Predicate[]::new));
+        };
+        return PageResponse.of(comandaRepository.findAll(spec, pageable), ComandaResumo::deEncerrada);
+    }
+
+    public ComandaResponse buscar(Long id) {
+        return ComandaResponse.from(obter(id));
+    }
+
+    @Transactional
+    public ComandaResponse abrir(ComandaRequest req, Long usuarioId) {
+        if (comandaRepository.existsByNumeroAndStatus(req.numero(), StatusComanda.ABERTA)) {
+            throw new ConflitoException("A comanda " + req.numero() + " já está aberta");
+        }
+        Comanda c = new Comanda(req.numero(), vazioParaNulo(req.mesa()), vazioParaNulo(req.cliente()),
+                vazioParaNulo(req.observacao()), usuario(usuarioId));
+        return ComandaResponse.from(comandaRepository.saveAndFlush(c));
+    }
+
+    @Transactional
+    public ComandaResponse atualizar(Long id, ComandaRequest req) {
+        Comanda c = obter(id);
+        if (c.isAberta() && comandaRepository.existsByNumeroAndStatusAndIdNot(req.numero(), StatusComanda.ABERTA, id)) {
+            throw new ConflitoException("A comanda " + req.numero() + " já está aberta");
+        }
+        c.atualizarIdentificacao(req.numero(), vazioParaNulo(req.mesa()), vazioParaNulo(req.cliente()),
+                vazioParaNulo(req.observacao()));
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    @Transactional
+    public ComandaResponse lancarItem(Long id, LancarItemRequest req, Long usuarioId) {
+        Comanda c = obter(id);
+        Produto produto = produtoRepository.findById(req.produtoId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", req.produtoId()));
+        c.lancarItem(produto, req.quantidade(), vazioParaNulo(req.observacao()), usuario(usuarioId));
+        comandaRepository.flush(); // gera o id do item e incrementa a versão
+        return ComandaResponse.from(c);
+    }
+
+    @Transactional
+    public ComandaResponse alterarQuantidadeItem(Long id, Long itemId, AlterarQuantidadeRequest req, Long usuarioId) {
+        Comanda c = obter(id);
+        c.alterarQuantidadeItem(itemId, req.delta(), usuario(usuarioId));
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    @Transactional
+    public ComandaResponse cancelarItem(Long id, Long itemId, Long usuarioId) {
+        Comanda c = obter(id);
+        c.cancelarItem(itemId, usuario(usuarioId));
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    /**
+     * Fecha a comanda e baixa o estoque (uma SAIDA por produto). Se faltar estoque de algum produto,
+     * nada é gravado e a mensagem lista todos os que faltam.
+     */
+    @Transactional
+    public ComandaResponse fechar(Long id, FecharComandaRequest req, Long usuarioId) {
+        Comanda c = obter(id);
+        List<Comanda.Pagamento> pagamentos = req.pagamentos() == null ? List.of()
+                : req.pagamentos().stream().map(p -> new Comanda.Pagamento(p.forma(), p.valor())).toList();
+        c.fechar(req.taxaServico(), req.desconto(), req.pessoas(), pagamentos, usuario(usuarioId));
+
+        Map<Long, Integer> quantidades = c.quantidadesPorProduto();
+        List<Produto> produtos = travarProdutos(quantidades);
+        List<String> problemas = new ArrayList<>();
+        for (Produto p : produtos) {
+            int naComanda = quantidades.get(p.getId());
+            if (!p.isAtivo()) {
+                problemas.add(p.getNome() + " está inativo");
+            } else if (p.getQuantidade() < naComanda) {
+                problemas.add(p.getNome() + " (saldo " + p.getQuantidade() + ", na comanda " + naComanda + ")");
+            }
+        }
+        if (!problemas.isEmpty()) {
+            throw new RegraNegocioException("Não foi possível fechar a comanda " + c.getNumero()
+                    + ". Estoque insuficiente ou produto inativo: " + String.join("; ", problemas)
+                    + ". Registre a entrada ou ajuste o estoque e tente de novo.");
+        }
+
+        String documento = "Comanda " + c.getNumero();
+        for (Produto p : produtos) {
+            movimentacaoService.registrar(p, TipoMovimentacao.SAIDA, quantidades.get(p.getId()), null,
+                    documento, "Venda na comanda " + c.getNumero() + " (id " + c.getId() + ")");
+        }
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    /**
+     * Cancela a comanda. Aberta: só descarta (o estoque nunca foi baixado).
+     * Fechada: desfaz a venda e devolve os itens ao estoque (uma ENTRADA por produto,
+     * documento "Estorno comanda N"); só ADMIN e GERENTE podem.
+     *
+     * @param podeEstornar se o usuário logado é ADMIN ou GERENTE
+     */
+    @Transactional
+    public ComandaResponse cancelar(Long id, CancelarComandaRequest req, Long usuarioId, boolean podeEstornar) {
+        Comanda c = obter(id);
+        boolean estavaFechada = c.getStatus() == StatusComanda.FECHADA;
+        if (estavaFechada && !podeEstornar) {
+            throw new AccessDeniedException("Só ADMIN e GERENTE podem cancelar uma comanda já fechada");
+        }
+        c.cancelar(req.motivo(), usuario(usuarioId));
+
+        if (estavaFechada) {
+            Map<Long, Integer> quantidades = c.quantidadesPorProduto();
+            List<Produto> produtos = travarProdutos(quantidades);
+            List<String> inativos = produtos.stream().filter(p -> !p.isAtivo()).map(Produto::getNome).toList();
+            if (!inativos.isEmpty()) {
+                throw new RegraNegocioException("Não foi possível cancelar a comanda " + c.getNumero()
+                        + ": para devolver ao estoque, ative antes o(s) produto(s) " + String.join(", ", inativos) + ".");
+            }
+            String documento = "Estorno comanda " + c.getNumero();
+            String observacao = limitar("Cancelamento da comanda " + c.getNumero() + " (id " + c.getId() + "): "
+                    + req.motivo().trim(), 500);
+            for (Produto p : produtos) {
+                movimentacaoService.registrar(p, TipoMovimentacao.ENTRADA, quantidades.get(p.getId()), null,
+                        documento, observacao);
+            }
+        }
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    /**
+     * Trava os produtos (SELECT ... FOR UPDATE) em ordem de id, para evitar deadlock entre
+     * fechamentos e estornos simultâneos, e relê o saldo atual de cada um.
+     */
+    private List<Produto> travarProdutos(Map<Long, Integer> quantidades) {
+        List<Produto> produtos = new ArrayList<>();
+        for (Long produtoId : quantidades.keySet()) {
+            Produto p = produtoRepository.findByIdParaAtualizacao(produtoId)
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", produtoId));
+            // O produto já foi carregado com a comanda: relê o saldo atual, agora sob a trava.
+            entityManager.refresh(p);
+            produtos.add(p);
+        }
+        return produtos;
+    }
+
+    private static String limitar(String texto, int max) {
+        return texto.length() > max ? texto.substring(0, max) : texto;
+    }
+
+    private Comanda obter(Long id) {
+        return comandaRepository.findDetalhadaById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Comanda", id));
+    }
+
+    private Usuario usuario(Long id) {
+        return id == null ? null : usuarioRepository.getReferenceById(id);
+    }
+
+    private OffsetDateTime inicioDoDia(LocalDate data) {
+        return data.atStartOfDay(zona).toOffsetDateTime();
+    }
+
+    private static String vazioParaNulo(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
+    }
+}
