@@ -56,6 +56,17 @@ public class FornecedorService {
         return FornecedorResponse.from(f);
     }
 
+    @Transactional
+    public FornecedorResponse alterarStatus(Long id, boolean ativo) {
+        Fornecedor f = obter(id);
+        if (ativo) {
+            f.ativar();
+        } else {
+            f.inativar();
+        }
+        return FornecedorResponse.from(f);
+    }
+
     /** Exclui se não houver produtos vinculados; caso contrário apenas inativa. */
     @Transactional
     public void excluir(Long id) {

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 /**
- * Leitura: qualquer usuário logado. Cadastro, alteração e exclusão: ADMIN e GERENTE.
+ * Leitura: qualquer usuário logado. Cadastro, alteração, ativação, inativação e exclusão: ADMIN e GERENTE.
  */
 @RestController
 @RequestMapping("/api/fornecedores")
@@ -55,6 +55,18 @@ public class FornecedorController {
     @PutMapping("/{id}")
     public FornecedorResponse atualizar(@PathVariable Long id, @Valid @RequestBody FornecedorRequest req) {
         return service.atualizar(id, req);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    @PatchMapping("/{id}/ativar")
+    public FornecedorResponse ativar(@PathVariable Long id) {
+        return service.alterarStatus(id, true);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    @PatchMapping("/{id}/inativar")
+    public FornecedorResponse inativar(@PathVariable Long id) {
+        return service.alterarStatus(id, false);
     }
 
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
