@@ -1,0 +1,213 @@
+package br.com.estoque.security;
+
+import br.com.estoque.config.CorsConfig;
+import br.com.estoque.controller.AuthController;
+import br.com.estoque.controller.CategoriaController;
+import br.com.estoque.controller.DashboardController;
+import br.com.estoque.controller.FornecedorController;
+import br.com.estoque.controller.MovimentacaoController;
+import br.com.estoque.controller.ProdutoController;
+import br.com.estoque.controller.UsuarioController;
+import br.com.estoque.domain.Perfil;
+import br.com.estoque.domain.Usuario;
+import br.com.estoque.dto.CategoriaDtos.CategoriaResponse;
+import br.com.estoque.dto.PageResponse;
+import br.com.estoque.repository.UsuarioRepository;
+import br.com.estoque.service.CategoriaService;
+import br.com.estoque.service.FornecedorService;
+import br.com.estoque.service.MovimentacaoService;
+import br.com.estoque.service.ProdutoService;
+import br.com.estoque.service.UsuarioService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/**
+ * Testa a cadeia de segurança de verdade (filtros, JWT assinado e @PreAuthorize),
+ * com os serviços simulados. Não precisa de banco.
+ */
+@WebMvcTest(controllers = {AuthController.class, CategoriaController.class, DashboardController.class,
+        FornecedorController.class, MovimentacaoController.class, ProdutoController.class, UsuarioController.class})
+@Import({SecurityConfig.class, CorsConfig.class, JwtService.class, UsuarioDetailsService.class,
+        UsuarioJwtAuthenticationConverter.class})
+@TestPropertySource(properties = {
+        "app.jwt.secret=chave-de-teste-com-mais-de-32-caracteres-123456",
+        "app.jwt.expiracao-minutos=60",
+        "app.jwt.emissor=estoque-backend",
+        "app.cors.allowed-origins=http://localhost:4200"
+})
+class SegurancaWebMvcTest {
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private JwtService jwtService;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @MockitoBean
+    private UsuarioRepository usuarioRepository;
+    @MockitoBean
+    private UsuarioService usuarioService;
+    @MockitoBean
+    private CategoriaService categoriaService;
+    @MockitoBean
+    private FornecedorService fornecedorService;
+    @MockitoBean
+    private ProdutoService produtoService;
+    @MockitoBean
+    private MovimentacaoService movimentacaoService;
+
+    private Usuario admin;
+    private Usuario gerente;
+    private Usuario operador;
+
+    @BeforeEach
+    void setUp() {
+        admin = usuario(1L, "admin@estoque.local", Perfil.ADMIN);
+        gerente = usuario(2L, "gerente@estoque.local", Perfil.GERENTE);
+        operador = usuario(3L, "operador@estoque.local", Perfil.OPERADOR);
+        for (Usuario u : List.of(admin, gerente, operador)) {
+            when(usuarioRepository.findById(u.getId())).thenReturn(Optional.of(u));
+            when(usuarioRepository.findByEmailIgnoreCase(u.getEmail())).thenReturn(Optional.of(u));
+        }
+        when(produtoService.listar(any(), any())).thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
+        when(categoriaService.criar(any())).thenReturn(new CategoriaResponse(10L, "Nova", null, OffsetDateTime.now()));
+        when(usuarioService.listar()).thenReturn(List.of());
+    }
+
+    private Usuario usuario(Long id, String email, Perfil perfil) {
+        Usuario u = new Usuario("Teste", email, passwordEncoder.encode("senha-correta"), perfil);
+        ReflectionTestUtils.setField(u, "id", id);
+        return u;
+    }
+
+    private String bearer(Usuario u) {
+        return "Bearer " + jwtService.gerar(u).token();
+    }
+
+    // ---------- Autenticação ----------
+
+    @Test
+    void semTokenRetorna401() throws Exception {
+        mvc.perform(get("/api/produtos"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                .andExpect(jsonPath("$.title").value("Não autenticado"));
+    }
+
+    @Test
+    void tokenInvalidoRetorna401() throws Exception {
+        mvc.perform(get("/api/produtos").header(HttpHeaders.AUTHORIZATION, "Bearer abc.def.ghi"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void usuarioInativadoDepoisDoLoginPerdeOAcesso() throws Exception {
+        String token = bearer(operador);
+        operador.atualizar(operador.getNome(), operador.getEmail(), operador.getPerfil(), false);
+        mvc.perform(get("/api/produtos").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Usuário inativo."));
+    }
+
+    @Test
+    void loginComSenhaCorretaDevolveToken() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"gerente@estoque.local\",\"senha\":\"senha-correta\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty())
+                .andExpect(jsonPath("$.tipo").value("Bearer"))
+                .andExpect(jsonPath("$.usuario.perfil").value("GERENTE"))
+                .andExpect(jsonPath("$.usuario.senha").doesNotExist());
+    }
+
+    @Test
+    void loginComSenhaErradaRetorna401() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"gerente@estoque.local\",\"senha\":\"errada\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos."));
+    }
+
+    @Test
+    void loginComEmailInexistenteRetorna401() throws Exception {
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ninguem@estoque.local\",\"senha\":\"qualquer\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos."));
+    }
+
+    @Test
+    void preflightCorsNaoExigeToken() throws Exception {
+        mvc.perform(options("/api/produtos")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:4200")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200"));
+    }
+
+    // ---------- Autorização por perfil ----------
+
+    @Test
+    void operadorPodeConsultar() throws Exception {
+        mvc.perform(get("/api/produtos").header(HttpHeaders.AUTHORIZATION, bearer(operador)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void operadorNaoPodeCadastrarCategoria() throws Exception {
+        mvc.perform(post("/api/categorias").header(HttpHeaders.AUTHORIZATION, bearer(operador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Nova\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.title").value("Acesso negado"));
+    }
+
+    @Test
+    void gerentePodeCadastrarCategoria() throws Exception {
+        mvc.perform(post("/api/categorias").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Nova\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void gerenteNaoPodeGerenciarUsuarios() throws Exception {
+        mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, bearer(gerente)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminPodeGerenciarUsuarios() throws Exception {
+        mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, bearer(admin)))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void perfilRebaixadoValeNaHora() throws Exception {
+        String token = bearer(gerente);
+        gerente.atualizar(gerente.getNome(), gerente.getEmail(), Perfil.OPERADOR, true);
+        mvc.perform(post("/api/categorias").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Nova\"}"))
+                .andExpect(status().isForbidden());
+    }
+}

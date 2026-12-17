@@ -1,0 +1,61 @@
+package br.com.estoque.controller;
+
+import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
+import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
+import br.com.estoque.dto.PageResponse;
+import br.com.estoque.service.MovimentacaoService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.time.LocalDate;
+
+/**
+ * Leitura e registro de movimentações: qualquer perfil (ADMIN, GERENTE e OPERADOR).
+ */
+@RestController
+@RequestMapping("/api/movimentacoes")
+@Tag(name = "Movimentações")
+public class MovimentacaoController {
+
+    private final MovimentacaoService service;
+
+    public MovimentacaoController(MovimentacaoService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    @Operation(summary = "Histórico de movimentações (datas no formato AAAA-MM-DD)")
+    public PageResponse<MovimentacaoResponse> listar(
+            @RequestParam(required = false) Long produtoId,
+            @RequestParam(required = false) TipoMovimentacao tipo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @PageableDefault(size = 20, sort = "dataMovimentacao", direction = Sort.Direction.DESC) Pageable pageable) {
+        return service.listar(produtoId, tipo, dataInicio, dataFim, pageable);
+    }
+
+    @GetMapping("/{id}")
+    public MovimentacaoResponse buscar(@PathVariable Long id) {
+        return service.buscar(id);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'OPERADOR')")
+    @PostMapping
+    @Operation(summary = "Registra ENTRADA, SAIDA ou AJUSTE (no ajuste, 'quantidade' é o novo saldo)")
+    public ResponseEntity<MovimentacaoResponse> movimentar(@Valid @RequestBody MovimentacaoRequest req) {
+        MovimentacaoResponse mov = service.movimentar(req);
+        var location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(mov.id()).toUri();
+        return ResponseEntity.created(location).body(mov);
+    }
+}

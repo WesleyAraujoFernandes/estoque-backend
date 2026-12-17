@@ -1,0 +1,118 @@
+package br.com.estoque.service;
+
+import br.com.estoque.domain.Movimentacao;
+import br.com.estoque.domain.Produto;
+import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
+import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
+import br.com.estoque.dto.PageResponse;
+import br.com.estoque.exception.RecursoNaoEncontradoException;
+import br.com.estoque.exception.RegraNegocioException;
+import br.com.estoque.repository.MovimentacaoRepository;
+import br.com.estoque.repository.ProdutoRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@Transactional(readOnly = true)
+public class MovimentacaoService {
+
+    private final MovimentacaoRepository movimentacaoRepository;
+    private final ProdutoRepository produtoRepository;
+    private final ZoneId zona;
+
+    public MovimentacaoService(MovimentacaoRepository movimentacaoRepository,
+            ProdutoRepository produtoRepository,
+            @Value("${app.zona:America/Sao_Paulo}") String zona) {
+        this.movimentacaoRepository = movimentacaoRepository;
+        this.produtoRepository = produtoRepository;
+        this.zona = ZoneId.of(zona);
+    }
+
+    /**
+     * Registra uma movimentação travando o produto para evitar condição de corrida
+     * no saldo.
+     */
+    @Transactional
+    public MovimentacaoResponse movimentar(MovimentacaoRequest req) {
+        Produto produto = produtoRepository.findByIdParaAtualizacao(req.produtoId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", req.produtoId()));
+
+        if (req.tipo() == TipoMovimentacao.AJUSTE && (req.observacao() == null || req.observacao().isBlank())) {
+            throw new RegraNegocioException("Informe o motivo do ajuste no campo observação");
+        }
+        if (req.custoUnitario() != null && req.tipo() != TipoMovimentacao.ENTRADA) {
+            throw new RegraNegocioException("Custo unitário só pode ser informado em entradas");
+        }
+
+        Movimentacao mov = registrar(produto, req.tipo(), req.quantidade(), req.custoUnitario(),
+                req.documento(), req.observacao());
+        return MovimentacaoResponse.from(mov);
+    }
+
+    /**
+     * Aplica a movimentação a um produto já carregado na transação atual.
+     * Usado também pelo cadastro de produto (estoque inicial).
+     */
+    @Transactional
+    Movimentacao registrar(Produto produto, TipoMovimentacao tipo, int quantidade, BigDecimal custoUnitario,
+            String documento, String observacao) {
+        int saldoAnterior = produto.getQuantidade();
+        int saldoPosterior = produto.aplicarMovimentacao(tipo, quantidade);
+        if (custoUnitario != null) {
+            produto.atualizarCusto(custoUnitario);
+        }
+        Movimentacao mov = new Movimentacao(produto, tipo, quantidade, saldoAnterior, saldoPosterior,
+                custoUnitario, documento, observacao);
+        return movimentacaoRepository.save(mov);
+    }
+
+    public PageResponse<MovimentacaoResponse> listar(Long produtoId, TipoMovimentacao tipo,
+            LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
+        if (dataInicio != null && dataFim != null && dataFim.isBefore(dataInicio)) {
+            throw new RegraNegocioException("Data final não pode ser anterior à data inicial");
+        }
+        Specification<Movimentacao> spec = (root, query, cb) -> {
+            List<Predicate> ps = new ArrayList<>();
+            if (produtoId != null) {
+                ps.add(cb.equal(root.get("produto").get("id"), produtoId));
+            }
+            if (tipo != null) {
+                ps.add(cb.equal(root.get("tipo"), tipo));
+            }
+            if (dataInicio != null) {
+                ps.add(cb.greaterThanOrEqualTo(root.<OffsetDateTime>get("dataMovimentacao"), inicioDoDia(dataInicio)));
+            }
+            if (dataFim != null) {
+                ps.add(cb.lessThan(root.<OffsetDateTime>get("dataMovimentacao"), inicioDoDia(dataFim.plusDays(1))));
+            }
+            return cb.and(ps.toArray(Predicate[]::new));
+        };
+        return PageResponse.of(movimentacaoRepository.findAll(spec, pageable), MovimentacaoResponse::from);
+    }
+
+    public MovimentacaoResponse buscar(Long id) {
+        return movimentacaoRepository.findById(id)
+                .map(MovimentacaoResponse::from)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Movimentação", id));
+    }
+
+    public long contarHoje() {
+        return movimentacaoRepository.countByDataMovimentacaoGreaterThanEqual(inicioDoDia(LocalDate.now(zona)));
+    }
+
+    private OffsetDateTime inicioDoDia(LocalDate data) {
+        return data.atStartOfDay(zona).toOffsetDateTime();
+    }
+}

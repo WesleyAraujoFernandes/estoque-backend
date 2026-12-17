@@ -1,0 +1,111 @@
+### Exemplos de chamadas (IntelliJ HTTP Client / extensão REST Client do VS Code)
+@base = http://localhost:8080/api
+
+### Login (rode primeiro e copie o "token" da resposta para a variável abaixo)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@estoque.local",
+  "senha": "admin123"
+}
+
+###
+@token = COLE_O_TOKEN_AQUI
+
+### Usuário logado
+GET {{base}}/auth/me
+Authorization: Bearer {{token}}
+
+### Trocar a própria senha
+PATCH {{base}}/auth/senha
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "senhaAtual": "admin123",
+  "novaSenha": "UmaSenhaForte#2026"
+}
+
+### Criar usuário (somente ADMIN)
+POST {{base}}/usuarios
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nome": "Maria Operadora",
+  "email": "maria@empresa.com.br",
+  "senha": "senha12345",
+  "perfil": "OPERADOR"
+}
+
+### Listar categorias
+GET {{base}}/categorias
+Authorization: Bearer {{token}}
+
+### Criar fornecedor
+POST {{base}}/fornecedores
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nome": "Papelaria Central",
+  "cnpj": "12345678000199",
+  "email": "vendas@papelariacentral.com.br",
+  "telefone": "11999990000"
+}
+
+### Criar produto com estoque inicial
+POST {{base}}/produtos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "sku": "CAN-AZ-001",
+  "nome": "Caneta esferográfica azul",
+  "descricao": "Caixa com 50 unidades",
+  "unidade": "CX",
+  "precoCusto": 25.90,
+  "precoVenda": 39.90,
+  "estoqueMinimo": 5,
+  "categoriaId": 2,
+  "fornecedorId": 1,
+  "estoqueInicial": 20
+}
+
+### Listar produtos (busca + paginação)
+GET {{base}}/produtos?busca=caneta&page=0&size=10&sort=nome,asc
+Authorization: Bearer {{token}}
+
+### Produtos abaixo do estoque mínimo
+GET {{base}}/produtos?abaixoDoMinimo=true
+Authorization: Bearer {{token}}
+
+### Entrada (atualiza o custo)
+POST {{base}}/movimentacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "produtoId": 1, "tipo": "ENTRADA", "quantidade": 10, "custoUnitario": 24.50, "documento": "NF 4521" }
+
+### Saída
+POST {{base}}/movimentacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "produtoId": 1, "tipo": "SAIDA", "quantidade": 3, "documento": "Pedido 889" }
+
+### Ajuste de inventário (quantidade = saldo contado)
+POST {{base}}/movimentacoes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "produtoId": 1, "tipo": "AJUSTE", "quantidade": 25, "observacao": "Contagem mensal" }
+
+### Histórico de um produto
+GET {{base}}/movimentacoes?produtoId=1&dataInicio=2026-12-01&dataFim=2026-12-31
+Authorization: Bearer {{token}}
+
+### Resumo do dashboard
+GET {{base}}/dashboard/resumo
+Authorization: Bearer {{token}}

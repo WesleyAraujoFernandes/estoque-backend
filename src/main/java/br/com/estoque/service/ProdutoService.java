@@ -1,0 +1,150 @@
+package br.com.estoque.service;
+
+import br.com.estoque.domain.Categoria;
+import br.com.estoque.domain.Fornecedor;
+import br.com.estoque.domain.Produto;
+import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.DashboardResumo;
+import br.com.estoque.dto.PageResponse;
+import br.com.estoque.dto.ProdutoDtos.ProdutoRequest;
+import br.com.estoque.dto.ProdutoDtos.ProdutoResponse;
+import br.com.estoque.exception.ConflitoException;
+import br.com.estoque.exception.RecursoNaoEncontradoException;
+import br.com.estoque.exception.RegraNegocioException;
+import br.com.estoque.repository.ProdutoRepository;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@Transactional(readOnly = true)
+public class ProdutoService {
+
+    private final ProdutoRepository produtoRepository;
+    private final CategoriaService categoriaService;
+    private final FornecedorService fornecedorService;
+    private final MovimentacaoService movimentacaoService;
+
+    public ProdutoService(ProdutoRepository produtoRepository, CategoriaService categoriaService,
+            FornecedorService fornecedorService, MovimentacaoService movimentacaoService) {
+        this.produtoRepository = produtoRepository;
+        this.categoriaService = categoriaService;
+        this.fornecedorService = fornecedorService;
+        this.movimentacaoService = movimentacaoService;
+    }
+
+    public record Filtro(String busca, Long categoriaId, Long fornecedorId, Boolean ativo, Boolean abaixoDoMinimo) {
+    }
+
+    public PageResponse<ProdutoResponse> listar(Filtro f, Pageable pageable) {
+        Specification<Produto> spec = (root, query, cb) -> {
+            List<Predicate> ps = new ArrayList<>();
+            if (f.busca() != null && !f.busca().isBlank()) {
+                String like = "%" + f.busca().trim().toLowerCase() + "%";
+                ps.add(cb.or(
+                        cb.like(cb.lower(root.<String>get("nome")), like),
+                        cb.like(cb.lower(root.<String>get("sku")), like)));
+            }
+            if (f.categoriaId() != null) {
+                ps.add(cb.equal(root.get("categoria").get("id"), f.categoriaId()));
+            }
+            if (f.fornecedorId() != null) {
+                ps.add(cb.equal(root.get("fornecedor").get("id"), f.fornecedorId()));
+            }
+            if (f.ativo() != null) {
+                ps.add(cb.equal(root.get("ativo"), f.ativo()));
+            }
+            if (Boolean.TRUE.equals(f.abaixoDoMinimo())) {
+                ps.add(cb.le(root.<Integer>get("quantidade"), root.<Integer>get("estoqueMinimo")));
+            }
+            return cb.and(ps.toArray(Predicate[]::new));
+        };
+        return PageResponse.of(produtoRepository.findAll(spec, pageable), ProdutoResponse::from);
+    }
+
+    public ProdutoResponse buscar(Long id) {
+        return produtoRepository.findWithRelacionamentosById(id)
+                .map(ProdutoResponse::from)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", id));
+    }
+
+    @Transactional
+    public ProdutoResponse criar(ProdutoRequest req) {
+        String sku = normalizarSku(req.sku());
+        if (produtoRepository.existsBySkuIgnoreCase(sku)) {
+            throw new ConflitoException("Já existe um produto com o SKU " + sku);
+        }
+        Produto produto = new Produto(sku, req.nome().trim());
+        aplicarDados(produto, sku, req);
+        produto = produtoRepository.save(produto);
+
+        if (req.estoqueInicial() != null && req.estoqueInicial() > 0) {
+            movimentacaoService.registrar(produto, TipoMovimentacao.ENTRADA, req.estoqueInicial(),
+                    null, null, "Estoque inicial");
+        }
+        produtoRepository.flush(); // garante versão/datas atualizadas na resposta
+        return ProdutoResponse.from(produto);
+    }
+
+    /** Atualiza o cadastro. O saldo NÃO é alterado aqui — use movimentações. */
+    @Transactional
+    public ProdutoResponse atualizar(Long id, ProdutoRequest req) {
+        Produto produto = obter(id);
+        String sku = normalizarSku(req.sku());
+        if (produtoRepository.existsBySkuIgnoreCaseAndIdNot(sku, id)) {
+            throw new ConflitoException("Já existe um produto com o SKU " + sku);
+        }
+        aplicarDados(produto, sku, req);
+        produtoRepository.flush();
+        return ProdutoResponse.from(produto);
+    }
+
+    @Transactional
+    public ProdutoResponse alterarStatus(Long id, boolean ativo) {
+        Produto produto = obter(id);
+        if (ativo) {
+            produto.ativar();
+        } else {
+            produto.inativar();
+        }
+        produtoRepository.flush();
+        return ProdutoResponse.from(produto);
+    }
+
+    public DashboardResumo resumo() {
+        return new DashboardResumo(
+                produtoRepository.contarAtivos(),
+                produtoRepository.contarAbaixoDoMinimo(),
+                produtoRepository.valorTotalEmEstoque(),
+                movimentacaoService.contarHoje());
+    }
+
+    private void aplicarDados(Produto produto, String sku, ProdutoRequest req) {
+        Categoria categoria = categoriaService.obter(req.categoriaId());
+        Fornecedor fornecedor = null;
+        if (req.fornecedorId() != null) {
+            fornecedor = fornecedorService.obter(req.fornecedorId());
+            boolean trocouFornecedor = produto.getFornecedor() == null
+                    || !produto.getFornecedor().getId().equals(fornecedor.getId());
+            if (!fornecedor.isAtivo() && trocouFornecedor) {
+                throw new RegraNegocioException("Fornecedor inativo não pode ser vinculado ao produto");
+            }
+        }
+        produto.atualizarDados(sku, req.nome().trim(), req.descricao(), req.unidade(),
+                req.precoCusto(), req.precoVenda(), req.estoqueMinimo(), categoria, fornecedor);
+    }
+
+    private Produto obter(Long id) {
+        return produtoRepository.findWithRelacionamentosById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", id));
+    }
+
+    private static String normalizarSku(String sku) {
+        return sku.trim().toUpperCase();
+    }
+}

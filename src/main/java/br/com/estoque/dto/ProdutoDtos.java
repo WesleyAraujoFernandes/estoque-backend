@@ -1,0 +1,85 @@
+package br.com.estoque.dto;
+
+import br.com.estoque.domain.Produto;
+import br.com.estoque.domain.UnidadeMedida;
+import jakarta.validation.constraints.*;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+
+public final class ProdutoDtos {
+
+    private ProdutoDtos() {
+    }
+
+    public record ProdutoRequest(
+            @NotBlank(message = "SKU é obrigatório")
+            @Size(max = 50, message = "SKU deve ter no máximo 50 caracteres")
+            String sku,
+
+            @NotBlank(message = "Nome é obrigatório")
+            @Size(max = 150, message = "Nome deve ter no máximo 150 caracteres")
+            String nome,
+
+            @Size(max = 1000, message = "Descrição deve ter no máximo 1000 caracteres")
+            String descricao,
+
+            @NotNull(message = "Unidade é obrigatória")
+            UnidadeMedida unidade,
+
+            @NotNull(message = "Preço de custo é obrigatório")
+            @PositiveOrZero(message = "Preço de custo não pode ser negativo")
+            @Digits(integer = 10, fraction = 2, message = "Preço de custo inválido")
+            BigDecimal precoCusto,
+
+            @NotNull(message = "Preço de venda é obrigatório")
+            @PositiveOrZero(message = "Preço de venda não pode ser negativo")
+            @Digits(integer = 10, fraction = 2, message = "Preço de venda inválido")
+            BigDecimal precoVenda,
+
+            @NotNull(message = "Estoque mínimo é obrigatório")
+            @PositiveOrZero(message = "Estoque mínimo não pode ser negativo")
+            Integer estoqueMinimo,
+
+            @NotNull(message = "Categoria é obrigatória")
+            Long categoriaId,
+
+            Long fornecedorId,
+
+            /** Usado apenas na criação: gera uma movimentação de ENTRADA inicial. Ignorado na edição. */
+            @PositiveOrZero(message = "Estoque inicial não pode ser negativo")
+            Integer estoqueInicial
+    ) {
+    }
+
+    public record ProdutoResponse(
+            Long id,
+            String sku,
+            String nome,
+            String descricao,
+            UnidadeMedida unidade,
+            BigDecimal precoCusto,
+            BigDecimal precoVenda,
+            int quantidade,
+            int estoqueMinimo,
+            boolean abaixoDoMinimo,
+            boolean ativo,
+            Ref categoria,
+            Ref fornecedor,
+            Long versao,
+            OffsetDateTime criadoEm,
+            OffsetDateTime atualizadoEm
+    ) {
+        public static ProdutoResponse from(Produto p) {
+            var cat = p.getCategoria();
+            var forn = p.getFornecedor();
+            return new ProdutoResponse(
+                    p.getId(), p.getSku(), p.getNome(), p.getDescricao(), p.getUnidade(),
+                    p.getPrecoCusto(), p.getPrecoVenda(), p.getQuantidade(), p.getEstoqueMinimo(),
+                    p.isAbaixoDoMinimo(), p.isAtivo(),
+                    cat == null ? null : new Ref(cat.getId(), cat.getNome()),
+                    forn == null ? null : new Ref(forn.getId(), forn.getNome()),
+                    p.getVersao(), p.getCriadoEm(), p.getAtualizadoEm());
+        }
+    }
+}
