@@ -7,6 +7,7 @@ import br.com.estoque.controller.DashboardController;
 import br.com.estoque.controller.FornecedorController;
 import br.com.estoque.controller.MovimentacaoController;
 import br.com.estoque.controller.ProdutoController;
+import br.com.estoque.controller.RelatorioController;
 import br.com.estoque.controller.UsuarioController;
 import br.com.estoque.domain.Perfil;
 import br.com.estoque.domain.Usuario;
@@ -17,6 +18,7 @@ import br.com.estoque.service.CategoriaService;
 import br.com.estoque.service.FornecedorService;
 import br.com.estoque.service.MovimentacaoService;
 import br.com.estoque.service.ProdutoService;
+import br.com.estoque.service.RelatorioService;
 import br.com.estoque.service.UsuarioService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,7 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * com os serviços simulados. Não precisa de banco.
  */
 @WebMvcTest(controllers = {AuthController.class, CategoriaController.class, DashboardController.class,
-        FornecedorController.class, MovimentacaoController.class, ProdutoController.class, UsuarioController.class})
+        FornecedorController.class, MovimentacaoController.class, ProdutoController.class, RelatorioController.class,
+        UsuarioController.class})
 @Import({SecurityConfig.class, CorsConfig.class, JwtService.class, UsuarioDetailsService.class,
         UsuarioJwtAuthenticationConverter.class})
 @TestPropertySource(properties = {
@@ -76,6 +79,8 @@ class SegurancaWebMvcTest {
     private ProdutoService produtoService;
     @MockitoBean
     private MovimentacaoService movimentacaoService;
+    @MockitoBean
+    private RelatorioService relatorioService;
 
     private Usuario admin;
     private Usuario gerente;
@@ -188,6 +193,23 @@ class SegurancaWebMvcTest {
         mvc.perform(post("/api/categorias").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Nova\"}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void operadorNaoVeRelatorios() throws Exception {
+        for (String url : List.of("/api/relatorios/vendas?dataInicio=2026-12-01&dataFim=2026-12-31",
+                "/api/relatorios/produtos-vendidos?dataInicio=2026-12-01&dataFim=2026-12-31",
+                "/api/relatorios/estoque",
+                "/api/relatorios/cancelamentos?dataInicio=2026-12-01&dataFim=2026-12-31")) {
+            mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(operador)))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void gerenteVeRelatorios() throws Exception {
+        mvc.perform(get("/api/relatorios/estoque").header(HttpHeaders.AUTHORIZATION, bearer(gerente)))
+                .andExpect(status().isOk());
     }
 
     @Test

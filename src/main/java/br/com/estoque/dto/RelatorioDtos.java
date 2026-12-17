@@ -1,0 +1,165 @@
+package br.com.estoque.dto;
+
+import br.com.estoque.domain.FormaPagamento;
+import br.com.estoque.domain.UnidadeMedida;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.List;
+
+/** Respostas de /api/relatorios. Períodos são em datas locais (fuso app.zona), fim inclusivo. */
+public final class RelatorioDtos {
+
+    private RelatorioDtos() {
+    }
+
+    // ---------- Vendas ----------
+
+    /**
+     * Comandas FECHADAS no período (pela data do fechamento). Vendas fechadas e depois canceladas
+     * (estornadas) não entram.
+     */
+    public record VendasResponse(
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            long comandas,
+            /** Valor dos itens, antes de taxa e desconto. */
+            BigDecimal subtotal,
+            BigDecimal taxaServico,
+            BigDecimal descontos,
+            /** O que foi cobrado: subtotal + taxa − desconto. */
+            BigDecimal faturamento,
+            BigDecimal ticketMedio,
+            /** Valor recebido por forma; o troco já sai do dinheiro. */
+            List<VendaPorForma> porForma,
+            /** Um registro por dia do período, inclusive os sem venda. */
+            List<VendaPorDia> porDia
+    ) {
+    }
+
+    public record VendaPorForma(FormaPagamento forma, BigDecimal valor) {
+    }
+
+    public record VendaPorDia(LocalDate data, long comandas, BigDecimal faturamento) {
+    }
+
+    // ---------- Produtos mais vendidos ----------
+
+    public record ProdutosVendidosResponse(
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            long quantidadeTotal,
+            BigDecimal faturamentoTotal,
+            BigDecimal custoTotal,
+            BigDecimal margemTotal,
+            List<ProdutoVendido> produtos
+    ) {
+    }
+
+    /**
+     * Faturamento = quantidade × preço cobrado em cada lançamento (sem taxa e desconto).
+     * Custo estimado = quantidade × preço de custo ATUAL do produto.
+     */
+    public record ProdutoVendido(
+            Long produtoId,
+            String sku,
+            String nome,
+            String categoria,
+            UnidadeMedida unidade,
+            long quantidade,
+            BigDecimal faturamento,
+            BigDecimal custoEstimado,
+            BigDecimal margem,
+            /** Margem sobre o faturamento, em %; null se o faturamento for zero. */
+            BigDecimal margemPercentual
+    ) {
+    }
+
+    // ---------- Posição do estoque ----------
+
+    public record EstoqueResponse(
+            long produtos,
+            long unidades,
+            long abaixoDoMinimo,
+            BigDecimal valorCusto,
+            BigDecimal valorVenda,
+            List<PosicaoEstoque> itens
+    ) {
+    }
+
+    public record PosicaoEstoque(
+            Long produtoId,
+            String sku,
+            String nome,
+            Long categoriaId,
+            String categoria,
+            UnidadeMedida unidade,
+            int quantidade,
+            int estoqueMinimo,
+            BigDecimal precoCusto,
+            BigDecimal precoVenda,
+            BigDecimal valorCusto,
+            BigDecimal valorVenda,
+            /** Mesmo critério do início: saldo menor ou igual ao mínimo. */
+            boolean abaixoDoMinimo
+    ) {
+    }
+
+    // ---------- Cancelamentos e ajustes ----------
+
+    public record CancelamentosResponse(
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            List<ComandaCancelada> comandas,
+            List<ItemRetirado> itensRetirados,
+            List<AjusteEstoque> ajustes,
+            /** Soma do valor de custo das diferenças negativas dos ajustes (perdas). */
+            BigDecimal valorPerdasAjuste
+    ) {
+    }
+
+    /** estornada = foi fechada (estoque baixado e cobrada) e depois cancelada. */
+    public record ComandaCancelada(
+            Long id,
+            int numero,
+            String mesa,
+            String cliente,
+            boolean estornada,
+            BigDecimal valor,
+            String motivo,
+            String canceladaPor,
+            OffsetDateTime canceladaEm
+    ) {
+    }
+
+    /**
+     * Item cancelado ou quantidade diminuída numa comanda (antes do fechamento, sem efeito no estoque).
+     * Para cancelamento, quantidadeAnterior = quantidade do item e quantidadeNova = 0.
+     */
+    public record ItemRetirado(
+            Long comandaId,
+            int numeroComanda,
+            String produto,
+            int quantidadeAnterior,
+            int quantidadeNova,
+            BigDecimal valorRetirado,
+            String usuario,
+            OffsetDateTime quando
+    ) {
+    }
+
+    public record AjusteEstoque(
+            Long id,
+            String sku,
+            String produto,
+            int saldoAnterior,
+            int saldoPosterior,
+            int diferenca,
+            /** diferença × preço de custo atual. */
+            BigDecimal valorCusto,
+            String observacao,
+            OffsetDateTime data
+    ) {
+    }
+}
