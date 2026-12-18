@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 public interface ProdutoRepository extends JpaRepository<Produto, Long>, JpaSpecificationExecutor<Produto> {
@@ -36,6 +37,10 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long>, JpaSpec
 
     @Query("select count(p) from Produto p where p.ativo = true")
     long contarAtivos();
+
+    @EntityGraph(attributePaths = {"categoria", "fornecedor"})
+    @Query("select p from Produto p where p.ativo = true and p.quantidade <= p.estoqueMinimo")
+    List<Produto> findParaReposicao();
 
     @Query("select count(p) from Produto p where p.ativo = true and p.quantidade <= p.estoqueMinimo")
     long contarAbaixoDoMinimo();

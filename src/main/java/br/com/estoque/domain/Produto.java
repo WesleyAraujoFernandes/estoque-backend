@@ -40,6 +40,10 @@ public class Produto {
     @Column(name = "estoque_minimo", nullable = false)
     private int estoqueMinimo = 0;
 
+    /** Até quanto repor quando chegar no mínimo. Opcional; se informado, maior que o mínimo. */
+    @Column(name = "estoque_ideal")
+    private Integer estoqueIdeal;
+
     @Column(nullable = false)
     private boolean ativo = true;
 
@@ -123,9 +127,32 @@ public class Produto {
         return novoSaldo;
     }
 
+    /** Precisa de reposição: saldo no mínimo ou abaixo. */
     public boolean isAbaixoDoMinimo() {
         return quantidade <= estoqueMinimo;
     }
+
+    /** Chamar depois de atualizarDados (compara com o mínimo já atualizado). */
+    public void definirEstoqueIdeal(Integer estoqueIdeal) {
+        if (estoqueIdeal != null && estoqueIdeal <= estoqueMinimo) {
+            throw new RegraNegocioException("O estoque ideal deve ser maior que o estoque mínimo ("
+                    + estoqueMinimo + ")");
+        }
+        this.estoqueIdeal = estoqueIdeal;
+    }
+
+    /**
+     * Quanto comprar para voltar ao estoque ideal. Só quando precisa de reposição e há estoque ideal;
+     * saldo negativo não acontece (movimentações não deixam), mas conta como zero.
+     */
+    public Integer getSugestaoReposicao() {
+        if (!isAbaixoDoMinimo() || estoqueIdeal == null) {
+            return null;
+        }
+        return estoqueIdeal - Math.max(quantidade, 0);
+    }
+
+    public Integer getEstoqueIdeal() { return estoqueIdeal; }
 
     public void atualizarCusto(BigDecimal custo) { this.precoCusto = custo; }
     public void inativar() { this.ativo = false; }

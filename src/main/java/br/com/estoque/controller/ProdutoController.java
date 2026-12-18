@@ -15,6 +15,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import java.util.List;
+
 /**
  * Leitura: qualquer usuário logado. Cadastro, alteração, ativação e inativação: ADMIN e GERENTE.
  */
@@ -40,6 +42,12 @@ public class ProdutoController {
             @PageableDefault(size = 20, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
         var filtro = new ProdutoService.Filtro(busca, categoriaId, fornecedorId, ativo, abaixoDoMinimo);
         return service.listar(filtro, pageable);
+    }
+
+    @GetMapping("/reposicao")
+    @Operation(summary = "Produtos ativos no estoque mínimo ou abaixo, do mais crítico para o menos")
+    public List<ProdutoResponse> reposicao() {
+        return service.reposicao();
     }
 
     @GetMapping("/{id}")

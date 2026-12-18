@@ -152,7 +152,7 @@ public class RelatorioService {
                 .addValue("abaixo", somenteAbaixoDoMinimo);
         List<PosicaoEstoque> itens = jdbc.query("""
                 SELECT pr.id, pr.sku, pr.nome, cat.id AS categoria_id, cat.nome AS categoria, pr.unidade,
-                       pr.quantidade, pr.estoque_minimo, pr.preco_custo, pr.preco_venda
+                       pr.quantidade, pr.estoque_minimo, pr.estoque_ideal, pr.preco_custo, pr.preco_venda
                 FROM produto pr
                 JOIN categoria cat ON cat.id = pr.categoria_id
                 WHERE pr.ativo
@@ -162,14 +162,17 @@ public class RelatorioService {
                 """, p, (rs, n) -> {
             int qtd = rs.getInt("quantidade");
             int minimo = rs.getInt("estoque_minimo");
+            Integer ideal = rs.getObject("estoque_ideal", Integer.class);
+            boolean abaixo = qtd <= minimo;
             BigDecimal custo = rs.getBigDecimal("preco_custo");
             BigDecimal venda = rs.getBigDecimal("preco_venda");
             return new PosicaoEstoque(rs.getLong("id"), rs.getString("sku"), rs.getString("nome"),
                     rs.getLong("categoria_id"), rs.getString("categoria"),
-                    UnidadeMedida.valueOf(rs.getString("unidade")), qtd, minimo, custo, venda,
+                    UnidadeMedida.valueOf(rs.getString("unidade")), qtd, minimo, ideal,
+                    abaixo && ideal != null ? ideal - Math.max(qtd, 0) : null, custo, venda,
                     dinheiro(custo.multiply(BigDecimal.valueOf(qtd))),
                     dinheiro(venda.multiply(BigDecimal.valueOf(qtd))),
-                    qtd <= minimo);
+                    abaixo);
         });
         return new EstoqueResponse(itens.size(),
                 itens.stream().mapToLong(PosicaoEstoque::quantidade).sum(),

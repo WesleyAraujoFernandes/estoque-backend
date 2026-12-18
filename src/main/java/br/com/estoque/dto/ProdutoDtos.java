@@ -41,6 +41,10 @@ public final class ProdutoDtos {
             @PositiveOrZero(message = "Estoque mínimo não pode ser negativo")
             Integer estoqueMinimo,
 
+            /** Opcional; se informado, maior que o mínimo. Usado para sugerir quanto comprar. */
+            @PositiveOrZero(message = "Estoque ideal não pode ser negativo")
+            Integer estoqueIdeal,
+
             @NotNull(message = "Categoria é obrigatória")
             Long categoriaId,
 
@@ -62,7 +66,11 @@ public final class ProdutoDtos {
             BigDecimal precoVenda,
             int quantidade,
             int estoqueMinimo,
+            Integer estoqueIdeal,
+            /** Precisa de reposição: saldo no mínimo ou abaixo. */
             boolean abaixoDoMinimo,
+            /** Quanto comprar para chegar ao estoque ideal (null se não precisa repor ou sem ideal). */
+            Integer sugestaoReposicao,
             boolean ativo,
             Ref categoria,
             Ref fornecedor,
@@ -76,7 +84,7 @@ public final class ProdutoDtos {
             return new ProdutoResponse(
                     p.getId(), p.getSku(), p.getNome(), p.getDescricao(), p.getUnidade(),
                     p.getPrecoCusto(), p.getPrecoVenda(), p.getQuantidade(), p.getEstoqueMinimo(),
-                    p.isAbaixoDoMinimo(), p.isAtivo(),
+                    p.getEstoqueIdeal(), p.isAbaixoDoMinimo(), p.getSugestaoReposicao(), p.isAtivo(),
                     cat == null ? null : new Ref(cat.getId(), cat.getNome()),
                     forn == null ? null : new Ref(forn.getId(), forn.getNome()),
                     p.getVersao(), p.getCriadoEm(), p.getAtualizadoEm());

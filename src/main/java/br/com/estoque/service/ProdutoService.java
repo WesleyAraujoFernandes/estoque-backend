@@ -19,6 +19,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 @Service
@@ -137,6 +138,21 @@ public class ProdutoService {
         }
         produto.atualizarDados(sku, req.nome().trim(), req.descricao(), req.unidade(),
                 req.precoCusto(), req.precoVenda(), req.estoqueMinimo(), categoria, fornecedor);
+        produto.definirEstoqueIdeal(req.estoqueIdeal());
+    }
+
+    /**
+     * Produtos ativos que precisam de reposição (saldo no mínimo ou abaixo), do mais crítico para o
+     * menos: zerados primeiro, depois pela proporção saldo/mínimo, depois pelo nome.
+     */
+    public List<ProdutoResponse> reposicao() {
+        return produtoRepository.findParaReposicao().stream()
+                .sorted(Comparator.comparing((Produto p) -> p.getQuantidade() > 0)
+                        .thenComparingDouble(p -> p.getEstoqueMinimo() == 0 ? 1.0
+                                : (double) p.getQuantidade() / p.getEstoqueMinimo())
+                        .thenComparing(Produto::getNome, String.CASE_INSENSITIVE_ORDER))
+                .map(ProdutoResponse::from)
+                .toList();
     }
 
     private Produto obter(Long id) {

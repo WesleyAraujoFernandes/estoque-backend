@@ -97,6 +97,9 @@ public final class RelatorioDtos {
             UnidadeMedida unidade,
             int quantidade,
             int estoqueMinimo,
+            Integer estoqueIdeal,
+            /** Quanto comprar para chegar ao estoque ideal (só quando no mínimo ou abaixo). */
+            Integer sugestaoReposicao,
             BigDecimal precoCusto,
             BigDecimal precoVenda,
             BigDecimal valorCusto,
