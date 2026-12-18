@@ -12,6 +12,7 @@ import br.com.estoque.dto.RelatorioDtos.ProdutoVendido;
 import br.com.estoque.dto.RelatorioDtos.ProdutosVendidosResponse;
 import br.com.estoque.dto.RelatorioDtos.VendaPorDia;
 import br.com.estoque.dto.RelatorioDtos.VendaPorForma;
+import br.com.estoque.dto.RelatorioDtos.VendaPorHora;
 import br.com.estoque.dto.RelatorioDtos.VendasResponse;
 import br.com.estoque.exception.RegraNegocioException;
 import org.springframework.beans.factory.annotation.Value;
@@ -102,13 +103,31 @@ public class RelatorioService {
             porDia.add(dias.getOrDefault(d, new VendaPorDia(d, 0, BigDecimal.ZERO.setScale(2))));
         }
 
+        VendaPorHora[] porHora = new VendaPorHora[24];
+        jdbc.query("""
+                SELECT extract(HOUR FROM encerrada_em AT TIME ZONE :zona)::int AS hora,
+                       count(*) AS comandas, sum(total) AS total
+                FROM comanda
+                WHERE status = 'FECHADA' AND encerrada_em >= :ini AND encerrada_em < :fim
+                GROUP BY hora
+                """, p, rs -> {
+            int h = rs.getInt("hora");
+            porHora[h] = new VendaPorHora(h, rs.getLong("comandas"), dinheiro(rs.getBigDecimal("total")));
+        });
+        for (int h = 0; h < 24; h++) {
+            if (porHora[h] == null) {
+                porHora[h] = new VendaPorHora(h, 0, BigDecimal.ZERO.setScale(2));
+            }
+        }
+
         return new VendasResponse(inicio, fim, comandas,
                 dinheiro(resumo.get("subtotal")), dinheiro(resumo.get("taxa")), dinheiro(resumo.get("desconto")),
                 faturamento,
                 comandas == 0 ? BigDecimal.ZERO.setScale(2)
                         : faturamento.divide(BigDecimal.valueOf(comandas), 2, RoundingMode.HALF_UP),
                 porForma.entrySet().stream().map(e -> new VendaPorForma(e.getKey(), dinheiro(e.getValue()))).toList(),
-                porDia);
+                porDia,
+                List.of(porHora));
     }
 
     // ---------- Produtos mais vendidos ----------

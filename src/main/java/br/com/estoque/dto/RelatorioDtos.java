@@ -34,7 +34,9 @@ public final class RelatorioDtos {
             /** Valor recebido por forma; o troco já sai do dinheiro. */
             List<VendaPorForma> porForma,
             /** Um registro por dia do período, inclusive os sem venda. */
-            List<VendaPorDia> porDia
+            List<VendaPorDia> porDia,
+            /** 24 registros (0 a 23h, hora local do fechamento), somando todos os dias do período. */
+            List<VendaPorHora> porHora
     ) {
     }
 
@@ -42,6 +44,9 @@ public final class RelatorioDtos {
     }
 
     public record VendaPorDia(LocalDate data, long comandas, BigDecimal faturamento) {
+    }
+
+    public record VendaPorHora(int hora, long comandas, BigDecimal faturamento) {
     }
 
     // ---------- Produtos mais vendidos ----------
