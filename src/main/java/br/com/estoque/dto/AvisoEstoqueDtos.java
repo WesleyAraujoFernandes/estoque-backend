@@ -23,7 +23,9 @@ public final class AvisoEstoqueDtos {
             @NotNull Set<CanalAviso> canais,
             @NotNull ModoAviso modo,
             @Min(1) @Max(24) Integer intervaloHoras,
-            LocalTime horario
+            LocalTime horario,
+            /** Número de WhatsApp com DDD (qualquer formatação); obrigatório se o canal WHATSAPP estiver marcado. */
+            @Size(max = 30) String whatsapp
     ) {
     }
 
@@ -35,10 +37,14 @@ public final class AvisoEstoqueDtos {
             LocalTime horario,
             /** Para onde vai o e-mail (o do cadastro do usuário). */
             String email,
+            /** Número de WhatsApp gravado, só dígitos com o código do país. */
+            String whatsapp,
             /** Canais que o servidor já sabe enviar. */
             Set<CanalAviso> canaisDisponiveis,
             /** Sem SMTP configurado, os e-mails só são registrados no log do servidor. */
             boolean emailConfigurado,
+            /** Sem token/número da Meta configurados, as mensagens de WhatsApp só são registradas no log. */
+            boolean whatsappConfigurado,
             OffsetDateTime ultimoEnvioEm,
             String ultimoErro,
             /** Quando sai o próximo aviso, se houver produto pendente (null com o aviso desligado). */

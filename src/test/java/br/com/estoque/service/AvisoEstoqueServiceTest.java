@@ -50,6 +50,8 @@ class AvisoEstoqueServiceTest {
     @Mock
     private EnvioEmail envioEmail;
     @Mock
+    private EnvioWhatsApp envioWhatsApp;
+    @Mock
     private TransactionTemplate transacao;
 
     private AvisoEstoqueService service;
@@ -60,7 +62,7 @@ class AvisoEstoqueServiceTest {
     @BeforeEach
     void setUp() {
         service = new AvisoEstoqueService(avisoRepository, produtoRepository, usuarioRepository, envioEmail,
-                transacao, "America/Sao_Paulo", "http://loja.exemplo/");
+                envioWhatsApp, transacao, "America/Sao_Paulo", "http://loja.exemplo/");
         Usuario ana = new Usuario("Ana Souza", "ana@loja.com", "h", Perfil.ADMIN);
         ReflectionTestUtils.setField(ana, "id", 7L);
         aviso = new AvisoEstoque(ana);
@@ -141,16 +143,83 @@ class AvisoEstoqueServiceTest {
 
     @Test
     void canalAindaNaoDisponivelEhRecusado() {
-        var req = new PreferenciaRequest(true, Set.of(CanalAviso.WHATSAPP), ModoAviso.INTERVALO, 2, null);
+        var req = new PreferenciaRequest(true, Set.of(CanalAviso.SMS), ModoAviso.INTERVALO, 2, null, null);
         assertThatThrownBy(() -> service.salvar(7L, req))
                 .isInstanceOf(RegraNegocioException.class)
-                .hasMessageContaining("WhatsApp ainda não está disponível");
+                .hasMessageContaining("SMS ainda não está disponível");
         verify(avisoRepository, never()).save(any());
     }
 
     @Test
+    void whatsappExigeNumero() {
+        var req = new PreferenciaRequest(true, Set.of(CanalAviso.WHATSAPP), ModoAviso.INTERVALO, 2, null, " ");
+        assertThatThrownBy(() -> service.salvar(7L, req))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("número de WhatsApp");
+        verify(avisoRepository, never()).save(any());
+    }
+
+    @Test
+    void normalizaONumeroDeWhatsapp() {
+        assertThat(AvisoEstoqueService.normalizarWhatsapp("(11) 98765-4321")).isEqualTo("5511987654321");
+        assertThat(AvisoEstoqueService.normalizarWhatsapp("+55 21 3333-4444")).isEqualTo("552133334444");
+        assertThat(AvisoEstoqueService.normalizarWhatsapp("+1 415 555 0100")).isEqualTo("14155550100");
+        assertThat(AvisoEstoqueService.normalizarWhatsapp("5511987654321")).isEqualTo("5511987654321");
+        assertThat(AvisoEstoqueService.normalizarWhatsapp("")).isNull();
+        assertThatThrownBy(() -> AvisoEstoqueService.normalizarWhatsapp("98765-4321"))
+                .isInstanceOf(RegraNegocioException.class);
+        assertThat(AvisoEstoqueService.formatarWhatsapp("5511987654321")).isEqualTo("+55 (11) 98765-4321");
+    }
+
+    @Test
+    void enviaPeloWhatsappComOsParametrosDoModelo() {
+        aviso.configurar(true, Set.of(CanalAviso.WHATSAPP), ModoAviso.INTERVALO, 2, null, OffsetDateTime.now());
+        aviso.definirWhatsapp("5511987654321");
+        when(avisoRepository.buscarParaAtualizacao(7L)).thenReturn(Optional.of(aviso));
+
+        assertThat(service.processar(7L, List.of(suco, refri), Set.of(1L, 2L), OffsetDateTime.now())).isTrue();
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<String>> parametros = ArgumentCaptor.forClass(List.class);
+        verify(envioWhatsApp).enviar(eq("5511987654321"), parametros.capture());
+        assertThat(parametros.getValue()).containsExactly(
+                "Ana",
+                "2 produtos",
+                "Suco de laranja sem estoque (mín. 5); Refrigerante com 3 (mín. 5)",
+                "http://loja.exemplo/confirmar-aviso?token=" + aviso.getToken());
+        verify(envioEmail, never()).enviar(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void falhaEmUmCanalNaoImpedeOOutro() {
+        aviso.configurar(true, Set.of(CanalAviso.EMAIL, CanalAviso.WHATSAPP), ModoAviso.INTERVALO, 2, null,
+                OffsetDateTime.now());
+        aviso.definirWhatsapp("5511987654321");
+        when(avisoRepository.buscarParaAtualizacao(7L)).thenReturn(Optional.of(aviso));
+        when(envioWhatsApp.enviar(anyString(), any())).thenThrow(new IllegalStateException("Template não existe"));
+
+        boolean enviou = service.processar(7L, List.of(suco), Set.of(1L), OffsetDateTime.now());
+
+        assertThat(enviou).isTrue();
+        assertThat(aviso.getProdutosNotificados()).containsExactly(1L);
+        assertThat(aviso.getUltimoErro()).isEqualTo("WhatsApp: Template não existe");
+        verify(envioEmail).enviar(eq("ana@loja.com"), anyString(), anyString());
+    }
+
+    @Test
+    void listaDoWhatsappLongaEhCortada() {
+        List<Produto> muitos = new java.util.ArrayList<>();
+        for (long i = 1; i <= 60; i++) {
+            muitos.add(produto(i, "Produto com um nome bem comprido número " + i, 1, 5));
+        }
+        String lista = AvisoEstoqueService.listaWhatsapp(muitos);
+        assertThat(lista.length()).isLessThanOrEqualTo(AvisoEstoqueService.MAX_LISTA_WHATSAPP + 20);
+        assertThat(lista).doesNotContain("\n").endsWith(" e mais " + (60 - lista.split("; ").length));
+    }
+
+    @Test
     void diarioSemHorarioEhRecusado() {
-        var req = new PreferenciaRequest(true, Set.of(CanalAviso.EMAIL), ModoAviso.DIARIO, null, null);
+        var req = new PreferenciaRequest(true, Set.of(CanalAviso.EMAIL), ModoAviso.DIARIO, null, null, null);
         assertThatThrownBy(() -> service.salvar(7L, req))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("horário");

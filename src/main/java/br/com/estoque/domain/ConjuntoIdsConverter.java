@@ -26,10 +26,11 @@ public class ConjuntoIdsConverter implements AttributeConverter<Set<Long>, Strin
         if (texto == null || texto.isBlank()) {
             return Set.of();
         }
-        return Collections.unmodifiableSet(Arrays.stream(texto.split(","))
+        TreeSet<Long> ids = Arrays.stream(texto.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .map(Long::valueOf)
-                .collect(Collectors.toCollection(TreeSet<Long>::new)));
+                .collect(Collectors.toCollection(TreeSet::new));
+        return Collections.unmodifiableSet(ids);
     }
 }

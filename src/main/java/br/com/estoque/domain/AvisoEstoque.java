@@ -60,6 +60,10 @@ public class AvisoEstoque {
     @Column(nullable = false, length = 10)
     private ModoAviso modo = ModoAviso.INTERVALO;
 
+    /** Número de WhatsApp, só dígitos com o código do país (ex.: 5511987654321). */
+    @Column(length = 15)
+    private String whatsapp;
+
     @Column(name = "intervalo_horas")
     private Integer intervaloHoras = INTERVALO_PADRAO_HORAS;
 
@@ -136,6 +140,10 @@ public class AvisoEstoque {
         }
     }
 
+    public void definirWhatsapp(String whatsapp) {
+        this.whatsapp = whatsapp;
+    }
+
     // ------------------------------------------------------------------ verificação
 
     /**
@@ -206,7 +214,16 @@ public class AvisoEstoque {
     /** Envio falhou: tenta de novo só na próxima janela, para não insistir a cada minuto. */
     public void registrarFalha(String erro, OffsetDateTime agora) {
         this.ultimoEnvioEm = agora;
-        this.ultimoErro = erro == null ? "Falha no envio" : erro.length() > 300 ? erro.substring(0, 300) : erro;
+        this.ultimoErro = limitar(erro == null ? "Falha no envio" : erro);
+    }
+
+    /** Envio feito por algum canal, mas outro falhou: guarda o erro sem contar como falha geral. */
+    public void anotarErro(String erro) {
+        this.ultimoErro = erro == null ? null : limitar(erro);
+    }
+
+    private static String limitar(String erro) {
+        return erro.length() > 300 ? erro.substring(0, 300) : erro;
     }
 
     // ------------------------------------------------------------------ confirmação
@@ -250,6 +267,7 @@ public class AvisoEstoque {
     public boolean isAtivo() { return ativo; }
     public Set<CanalAviso> getCanais() { return canais; }
     public ModoAviso getModo() { return modo; }
+    public String getWhatsapp() { return whatsapp; }
     public Integer getIntervaloHoras() { return intervaloHoras; }
     public LocalTime getHorario() { return horario; }
     public OffsetDateTime getUltimoEnvioEm() { return ultimoEnvioEm; }

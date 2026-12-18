@@ -1,5 +1,6 @@
 package br.com.estoque.controller;
 
+import br.com.estoque.domain.CanalAviso;
 import br.com.estoque.dto.AvisoEstoqueDtos.AvisoPendente;
 import br.com.estoque.dto.AvisoEstoqueDtos.ConfirmacaoLinkRequest;
 import br.com.estoque.dto.AvisoEstoqueDtos.ConfirmacaoResponse;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -54,8 +56,9 @@ public class AvisoEstoqueController {
     @PostMapping("/preferencias/teste")
     @PreAuthorize(PERFIS)
     @Operation(summary = "Envia agora uma mensagem de teste para o próprio usuário")
-    public TesteResponse teste(Authentication authentication) {
-        return service.enviarTeste(UsuarioLogado.id(authentication));
+    public TesteResponse teste(@RequestParam(defaultValue = "EMAIL") CanalAviso canal,
+                               Authentication authentication) {
+        return service.enviarTeste(UsuarioLogado.id(authentication), canal);
     }
 
     @GetMapping("/pendente")
