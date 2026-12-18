@@ -258,6 +258,19 @@ class ComandaTest {
     }
 
     @Test
+    void vendaDeBalcaoNaoTemTaxaDeServico() {
+        Comanda balcao = Comanda.vendaBalcao(3, null, null);
+        balcao.lancarItem(pao, 2, null, null);
+
+        assertThatThrownBy(() -> balcao.fechar(true, null, null, List.of(), null))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("taxa de serviço");
+        assertThat(balcao.getTipo()).isEqualTo(TipoComanda.BALCAO);
+        assertThat(balcao.getDocumento()).isEqualTo("Balcão 3");
+        assertThat(comanda.getDocumento()).startsWith("Comanda ");
+    }
+
+    @Test
     void cancelarExigeMotivo() {
         assertThatThrownBy(() -> comanda.cancelar("  ", null)).isInstanceOf(RegraNegocioException.class);
     }

@@ -27,6 +27,10 @@ public class Comanda {
     @Column(nullable = false)
     private int numero;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, updatable = false)
+    private TipoComanda tipo = TipoComanda.MESA;
+
     @Column(length = 20)
     private String mesa;
 
@@ -103,6 +107,26 @@ public class Comanda {
         this.observacao = observacao;
         this.abertaPor = abertaPor;
         this.abertaEm = OffsetDateTime.now();
+    }
+
+    /**
+     * Venda de balcão: lance os itens e feche (sem taxa de serviço) antes de gravar.
+     * O número vem de uma sequência própria (Balcão 1, 2, 3...).
+     */
+    public static Comanda vendaBalcao(int numero, String cliente, Usuario vendedor) {
+        Comanda c = new Comanda(numero, null, cliente, null, vendedor);
+        c.tipo = TipoComanda.BALCAO;
+        return c;
+    }
+
+    /** "Comanda 12" ou "Balcão 7": vai no documento das movimentações de estoque. */
+    public String getDocumento() {
+        return (tipo == TipoComanda.BALCAO ? "Balcão " : "Comanda ") + numero;
+    }
+
+    /** "comanda 12" ou "venda de balcão 7", para mensagens. */
+    public String getDescricao() {
+        return (tipo == TipoComanda.BALCAO ? "venda de balcão " : "comanda ") + numero;
     }
 
     public void atualizarIdentificacao(int numero, String mesa, String cliente, String observacao) {
@@ -208,6 +232,9 @@ public class Comanda {
     public void fechar(boolean cobrarTaxaServico, BigDecimal desconto, Integer pessoas,
                        List<Pagamento> pagamentos, Usuario usuario) {
         exigirAberta();
+        if (cobrarTaxaServico && tipo == TipoComanda.BALCAO) {
+            throw new RegraNegocioException("Venda de balcão não tem taxa de serviço");
+        }
         if (itensAtivos().isEmpty()) {
             throw new RegraNegocioException("A comanda não tem itens. Para descartá-la, cancele a comanda.");
         }
@@ -310,6 +337,7 @@ public class Comanda {
     public boolean isAberta() { return status == StatusComanda.ABERTA; }
 
     public Long getId() { return id; }
+    public TipoComanda getTipo() { return tipo; }
     public int getNumero() { return numero; }
     public String getMesa() { return mesa; }
     public String getCliente() { return cliente; }

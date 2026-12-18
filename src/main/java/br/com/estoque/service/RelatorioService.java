@@ -1,6 +1,7 @@
 package br.com.estoque.service;
 
 import br.com.estoque.domain.FormaPagamento;
+import br.com.estoque.domain.TipoComanda;
 import br.com.estoque.domain.UnidadeMedida;
 import br.com.estoque.dto.RelatorioDtos.AjusteEstoque;
 import br.com.estoque.dto.RelatorioDtos.CancelamentosResponse;
@@ -13,6 +14,7 @@ import br.com.estoque.dto.RelatorioDtos.ProdutosVendidosResponse;
 import br.com.estoque.dto.RelatorioDtos.VendaPorDia;
 import br.com.estoque.dto.RelatorioDtos.VendaPorForma;
 import br.com.estoque.dto.RelatorioDtos.VendaPorHora;
+import br.com.estoque.dto.RelatorioDtos.VendaPorTipo;
 import br.com.estoque.dto.RelatorioDtos.VendasResponse;
 import br.com.estoque.exception.RegraNegocioException;
 import org.springframework.beans.factory.annotation.Value;
@@ -103,6 +105,15 @@ public class RelatorioService {
             porDia.add(dias.getOrDefault(d, new VendaPorDia(d, 0, BigDecimal.ZERO.setScale(2))));
         }
 
+        List<VendaPorTipo> porTipo = jdbc.query("""
+                SELECT tipo, count(*) AS comandas, sum(total) AS total
+                FROM comanda
+                WHERE status = 'FECHADA' AND encerrada_em >= :ini AND encerrada_em < :fim
+                GROUP BY tipo
+                ORDER BY tipo DESC
+                """, p, (rs, n) -> new VendaPorTipo(TipoComanda.valueOf(rs.getString("tipo")),
+                rs.getLong("comandas"), dinheiro(rs.getBigDecimal("total"))));
+
         VendaPorHora[] porHora = new VendaPorHora[24];
         jdbc.query("""
                 SELECT extract(HOUR FROM encerrada_em AT TIME ZONE :zona)::int AS hora,
@@ -126,6 +137,7 @@ public class RelatorioService {
                 comandas == 0 ? BigDecimal.ZERO.setScale(2)
                         : faturamento.divide(BigDecimal.valueOf(comandas), 2, RoundingMode.HALF_UP),
                 porForma.entrySet().stream().map(e -> new VendaPorForma(e.getKey(), dinheiro(e.getValue()))).toList(),
+                porTipo,
                 porDia,
                 List.of(porHora));
     }
@@ -207,14 +219,15 @@ public class RelatorioService {
         var p = periodo(inicio, fim);
 
         List<ComandaCancelada> comandas = jdbc.query("""
-                SELECT c.id, c.numero, c.mesa, c.cliente, c.total IS NOT NULL AS estornada,
+                SELECT c.id, c.tipo, c.numero, c.mesa, c.cliente, c.total IS NOT NULL AS estornada,
                        coalesce(c.total, c.subtotal, 0) AS valor, c.motivo_cancelamento,
                        u.nome AS usuario, c.cancelada_em
                 FROM comanda c
                 LEFT JOIN usuario u ON u.id = c.cancelada_por_id
                 WHERE c.status = 'CANCELADA' AND c.cancelada_em >= :ini AND c.cancelada_em < :fim
                 ORDER BY c.cancelada_em DESC
-                """, p, (rs, n) -> new ComandaCancelada(rs.getLong("id"), rs.getInt("numero"),
+                """, p, (rs, n) -> new ComandaCancelada(rs.getLong("id"),
+                TipoComanda.valueOf(rs.getString("tipo")), rs.getInt("numero"),
                 rs.getString("mesa"), rs.getString("cliente"), rs.getBoolean("estornada"),
                 dinheiro(rs.getBigDecimal("valor")), rs.getString("motivo_cancelamento"),
                 rs.getString("usuario"), data(rs, "cancelada_em")));

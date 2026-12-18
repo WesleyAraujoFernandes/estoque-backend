@@ -1,8 +1,10 @@
 package br.com.estoque.dto;
 
 import br.com.estoque.domain.*;
+import br.com.estoque.domain.TipoComanda;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import jakarta.validation.constraints.NotEmpty;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -62,6 +64,36 @@ public final class ComandaDtos {
             @Positive(message = "Valor do pagamento deve ser maior que zero")
             @Digits(integer = 10, fraction = 2, message = "Valor do pagamento inválido")
             BigDecimal valor
+    ) {
+    }
+
+    public record ItemVendaRequest(
+            @NotNull(message = "Produto é obrigatório")
+            Long produtoId,
+
+            @NotNull(message = "Quantidade é obrigatória")
+            @Positive(message = "Quantidade deve ser maior que zero")
+            @Max(value = 9999, message = "Quantidade deve ser no máximo 9999")
+            Integer quantidade
+    ) {
+    }
+
+    /** Venda de balcão: itens e pagamento de uma vez; sem taxa de serviço. */
+    public record VendaBalcaoRequest(
+            @NotEmpty(message = "Inclua ao menos um item")
+            @Size(max = 200, message = "No máximo 200 itens por venda")
+            List<@Valid ItemVendaRequest> itens,
+
+            /** Opcional: nome para chamar o cliente quando o pedido ficar pronto. */
+            @Size(max = 100, message = "Nome deve ter no máximo 100 caracteres")
+            String cliente,
+
+            @PositiveOrZero(message = "Desconto não pode ser negativo")
+            @Digits(integer = 10, fraction = 2, message = "Desconto inválido")
+            BigDecimal desconto,
+
+            @NotEmpty(message = "Informe o pagamento")
+            List<@Valid PagamentoRequest> pagamentos
     ) {
     }
 
@@ -127,6 +159,7 @@ public final class ComandaDtos {
 
     public record ComandaResponse(
             Long id,
+            TipoComanda tipo,
             int numero,
             String mesa,
             String cliente,
@@ -153,7 +186,7 @@ public final class ComandaDtos {
             List<PagamentoResponse> pagamentos
     ) {
         public static ComandaResponse from(Comanda c) {
-            return new ComandaResponse(c.getId(), c.getNumero(), c.getMesa(), c.getCliente(), c.getObservacao(),
+            return new ComandaResponse(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), c.getObservacao(),
                     c.getStatus(), c.isAberta() ? c.calcularSubtotal() : c.getSubtotal(), c.getTaxaServico(),
                     c.getDesconto(), c.getTotal(), c.getTroco(), c.getPessoas(), c.getMotivoCancelamento(),
                     c.getAbertaEm(), nome(c.getAbertaPor()), c.getEncerradaEm(), nome(c.getEncerradaPor()),
@@ -166,6 +199,7 @@ public final class ComandaDtos {
     /** Linha de listagem (painel de abertas e histórico). */
     public record ComandaResumo(
             Long id,
+            TipoComanda tipo,
             int numero,
             String mesa,
             String cliente,
@@ -182,13 +216,13 @@ public final class ComandaDtos {
         /** Para comandas abertas (com itens carregados). */
         public static ComandaResumo deAberta(Comanda c) {
             int qtd = c.itensAtivos().stream().mapToInt(ComandaItem::getQuantidade).sum();
-            return new ComandaResumo(c.getId(), c.getNumero(), c.getMesa(), c.getCliente(), c.getStatus(),
+            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), c.getStatus(),
                     qtd, c.calcularSubtotal(), null, c.getAbertaEm(), null, false);
         }
 
         /** Para comandas encerradas: usa os valores gravados, sem carregar itens. */
         public static ComandaResumo deEncerrada(Comanda c) {
-            return new ComandaResumo(c.getId(), c.getNumero(), c.getMesa(), c.getCliente(), c.getStatus(),
+            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), c.getStatus(),
                     null, c.getSubtotal(), c.getTotal(), c.getAbertaEm(), c.getEncerradaEm(), c.isEstornada());
         }
     }

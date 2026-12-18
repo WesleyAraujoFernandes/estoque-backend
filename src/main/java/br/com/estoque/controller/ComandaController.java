@@ -1,6 +1,7 @@
 package br.com.estoque.controller;
 
 import br.com.estoque.domain.StatusComanda;
+import br.com.estoque.domain.TipoComanda;
 import br.com.estoque.dto.ComandaDtos.*;
 import br.com.estoque.dto.PageResponse;
 import br.com.estoque.security.UsuarioLogado;
@@ -48,16 +49,27 @@ public class ComandaController {
     @Operation(summary = "Histórico de comandas fechadas e canceladas (datas de encerramento, AAAA-MM-DD)")
     public PageResponse<ComandaResumo> encerradas(
             @RequestParam(required = false) StatusComanda status,
+            @RequestParam(required = false) TipoComanda tipo,
             @RequestParam(required = false) Integer numero,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             @PageableDefault(size = 20, sort = "encerradaEm", direction = Sort.Direction.DESC) Pageable pageable) {
-        return service.listarEncerradas(status, numero, dataInicio, dataFim, pageable);
+        return service.listarEncerradas(status, tipo, numero, dataInicio, dataFim, pageable);
     }
 
     @GetMapping("/{id}")
     public ComandaResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
+    }
+
+    @PostMapping("/balcao")
+    @Operation(summary = "Venda de balcão: itens e pagamento de uma vez; já sai fechada e baixa o estoque")
+    public ResponseEntity<ComandaResponse> venderBalcao(@Valid @RequestBody VendaBalcaoRequest req,
+            Authentication auth) {
+        ComandaResponse venda = service.venderBalcao(req, UsuarioLogado.id(auth));
+        var location = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/api/comandas/{id}").buildAndExpand(venda.id()).toUri();
+        return ResponseEntity.created(location).body(venda);
     }
 
     @PostMapping

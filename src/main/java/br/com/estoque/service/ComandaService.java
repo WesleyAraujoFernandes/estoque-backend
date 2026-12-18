@@ -1,7 +1,10 @@
 package br.com.estoque.service;
 
 import br.com.estoque.domain.*;
+import br.com.estoque.domain.TipoComanda;
+import br.com.estoque.domain.Usuario;
 import br.com.estoque.dto.ComandaDtos.*;
+import br.com.estoque.dto.ComandaDtos.VendaBalcaoRequest;
 import br.com.estoque.dto.PageResponse;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
@@ -13,8 +16,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Pageable;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +57,7 @@ public class ComandaService {
     }
 
     /** Histórico de comandas fechadas e canceladas, filtrando pela data de encerramento. */
-    public PageResponse<ComandaResumo> listarEncerradas(StatusComanda status, Integer numero,
+    public PageResponse<ComandaResumo> listarEncerradas(StatusComanda status, TipoComanda tipo, Integer numero,
             LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
         if (status == StatusComanda.ABERTA) {
             throw new RegraNegocioException("Para comandas abertas use /api/comandas/abertas");
@@ -67,6 +70,9 @@ public class ComandaService {
             ps.add(status != null
                     ? cb.equal(root.get("status"), status)
                     : cb.notEqual(root.get("status"), StatusComanda.ABERTA));
+            if (tipo != null) {
+                ps.add(cb.equal(root.get("tipo"), tipo));
+            }
             if (numero != null) {
                 ps.add(cb.equal(root.get("numero"), numero));
             }
@@ -143,31 +149,63 @@ public class ComandaService {
         List<Comanda.Pagamento> pagamentos = req.pagamentos() == null ? List.of()
                 : req.pagamentos().stream().map(p -> new Comanda.Pagamento(p.forma(), p.valor())).toList();
         c.fechar(req.taxaServico(), req.desconto(), req.pessoas(), pagamentos, usuario(usuarioId));
+        baixarEstoque(c);
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
 
+    /**
+     * Venda de balcão: cria a venda já fechada, com os itens e o pagamento, e baixa o estoque.
+     * Tudo ou nada: se faltar estoque, nada é gravado.
+     */
+    @Transactional
+    public ComandaResponse venderBalcao(VendaBalcaoRequest req, Long usuarioId) {
+        Usuario vendedor = usuario(usuarioId);
+        Comanda c = Comanda.vendaBalcao((int) comandaRepository.proximoNumeroBalcao(),
+                vazioParaNulo(req.cliente()), vendedor);
+        for (var item : req.itens()) {
+            Produto produto = produtoRepository.findById(item.produtoId())
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", item.produtoId()));
+            c.lancarItem(produto, item.quantidade(), null, vendedor);
+        }
+        List<Comanda.Pagamento> pagamentos = req.pagamentos().stream()
+                .map(p -> new Comanda.Pagamento(p.forma(), p.valor())).toList();
+        c.fechar(false, req.desconto(), null, pagamentos, vendedor);
+        comandaRepository.saveAndFlush(c); // gera o id usado na observação das movimentações
+        baixarEstoque(c);
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    /**
+     * Baixa o estoque da comanda já fechada: confere todos os produtos (travados) e registra uma
+     * SAIDA por produto. Se faltar estoque de algum, lança exceção listando todos e nada é gravado.
+     */
+    private void baixarEstoque(Comanda c) {
         Map<Long, Integer> quantidades = c.quantidadesPorProduto();
         List<Produto> produtos = travarProdutos(quantidades);
         List<String> problemas = new ArrayList<>();
         for (Produto p : produtos) {
-            int naComanda = quantidades.get(p.getId());
+            int vendido = quantidades.get(p.getId());
             if (!p.isAtivo()) {
                 problemas.add(p.getNome() + " está inativo");
-            } else if (p.getQuantidade() < naComanda) {
-                problemas.add(p.getNome() + " (saldo " + p.getQuantidade() + ", na comanda " + naComanda + ")");
+            } else if (p.getQuantidade() < vendido) {
+                problemas.add(p.getNome() + " (saldo " + p.getQuantidade() + ", na "
+                        + (c.getTipo() == TipoComanda.BALCAO ? "venda " : "comanda ") + vendido + ")");
             }
         }
         if (!problemas.isEmpty()) {
-            throw new RegraNegocioException("Não foi possível fechar a comanda " + c.getNumero()
+            throw new RegraNegocioException("Não foi possível " + (c.getTipo() == TipoComanda.BALCAO
+                    ? "concluir a venda de balcão" : "fechar a comanda " + c.getNumero())
                     + ". Estoque insuficiente ou produto inativo: " + String.join("; ", problemas)
                     + ". Registre a entrada ou ajuste o estoque e tente de novo.");
         }
-
-        String documento = "Comanda " + c.getNumero();
+        String observacao = (c.getTipo() == TipoComanda.BALCAO ? "Venda no balcão nº " : "Venda na comanda ")
+                + c.getNumero() + " (id " + c.getId() + ")";
         for (Produto p : produtos) {
             movimentacaoService.registrar(p, TipoMovimentacao.SAIDA, quantidades.get(p.getId()), null,
-                    documento, "Venda na comanda " + c.getNumero() + " (id " + c.getId() + ")");
+                    c.getDocumento(), observacao);
         }
-        comandaRepository.flush();
-        return ComandaResponse.from(c);
     }
 
     /**
@@ -191,11 +229,11 @@ public class ComandaService {
             List<Produto> produtos = travarProdutos(quantidades);
             List<String> inativos = produtos.stream().filter(p -> !p.isAtivo()).map(Produto::getNome).toList();
             if (!inativos.isEmpty()) {
-                throw new RegraNegocioException("Não foi possível cancelar a comanda " + c.getNumero()
+                throw new RegraNegocioException("Não foi possível cancelar a " + c.getDescricao()
                         + ": para devolver ao estoque, ative antes o(s) produto(s) " + String.join(", ", inativos) + ".");
             }
-            String documento = "Estorno comanda " + c.getNumero();
-            String observacao = limitar("Cancelamento da comanda " + c.getNumero() + " (id " + c.getId() + "): "
+            String documento = "Estorno " + c.getDocumento().toLowerCase();
+            String observacao = limitar("Cancelamento da " + c.getDescricao() + " (id " + c.getId() + "): "
                     + req.motivo().trim(), 500);
             for (Produto p : produtos) {
                 movimentacaoService.registrar(p, TipoMovimentacao.ENTRADA, quantidades.get(p.getId()), null,

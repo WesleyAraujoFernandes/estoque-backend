@@ -4,7 +4,9 @@ import br.com.estoque.domain.*;
 import br.com.estoque.dto.ComandaDtos.CancelarComandaRequest;
 import br.com.estoque.dto.ComandaDtos.ComandaRequest;
 import br.com.estoque.dto.ComandaDtos.FecharComandaRequest;
+import br.com.estoque.dto.ComandaDtos.ItemVendaRequest;
 import br.com.estoque.dto.ComandaDtos.PagamentoRequest;
+import br.com.estoque.dto.ComandaDtos.VendaBalcaoRequest;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RegraNegocioException;
 import br.com.estoque.repository.ComandaRepository;
@@ -137,6 +139,55 @@ class ComandaServiceTest {
         when(produtoRepository.findByIdParaAtualizacao(2L)).thenReturn(Optional.of(porcao));
         service.fechar(100L, new FecharComandaRequest(false, null, null,
                 List.of(new PagamentoRequest(FormaPagamento.PIX, new BigDecimal("102.00")))), null);
+    }
+
+    @Test
+    void vendaDeBalcaoJaSaiFechadaEBaixaOEstoque() {
+        when(comandaRepository.proximoNumeroBalcao()).thenReturn(15L);
+        when(produtoRepository.findById(1L)).thenReturn(Optional.of(cerveja));
+        when(produtoRepository.findById(2L)).thenReturn(Optional.of(porcao));
+        when(comandaRepository.saveAndFlush(any())).thenAnswer(inv -> {
+            Comanda salva = inv.getArgument(0);
+            ReflectionTestUtils.setField(salva, "id", 200L);
+            return salva;
+        });
+        when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(cerveja));
+        when(produtoRepository.findByIdParaAtualizacao(2L)).thenReturn(Optional.of(porcao));
+
+        // cerveja aparece duas vezes: vira uma linha só, com 3
+        var req = new VendaBalcaoRequest(List.of(new ItemVendaRequest(1L, 2), new ItemVendaRequest(2L, 1),
+                new ItemVendaRequest(1L, 1)), "Ana", null,
+                List.of(new PagamentoRequest(FormaPagamento.DINHEIRO, new BigDecimal("70.00"))));
+        var resp = service.venderBalcao(req, null);
+
+        assertThat(resp.tipo()).isEqualTo(TipoComanda.BALCAO);
+        assertThat(resp.numero()).isEqualTo(15);
+        assertThat(resp.status()).isEqualTo(StatusComanda.FECHADA);
+        assertThat(resp.taxaServico()).isEqualByComparingTo("0");
+        assertThat(resp.total()).isEqualByComparingTo("66.00");
+        assertThat(resp.troco()).isEqualByComparingTo("4.00");
+        assertThat(resp.itens()).hasSize(2);
+        verify(movimentacaoService).registrar(eq(cerveja), eq(TipoMovimentacao.SAIDA), eq(3), isNull(),
+                eq("Balcão 15"), contains("balcão nº 15"));
+        verify(movimentacaoService).registrar(eq(porcao), eq(TipoMovimentacao.SAIDA), eq(1), isNull(),
+                eq("Balcão 15"), anyString());
+    }
+
+    @Test
+    void vendaDeBalcaoSemEstoqueEhRecusada() {
+        when(comandaRepository.proximoNumeroBalcao()).thenReturn(16L);
+        when(produtoRepository.findById(2L)).thenReturn(Optional.of(porcao));
+        when(comandaRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(produtoRepository.findByIdParaAtualizacao(2L)).thenReturn(Optional.of(porcao));
+
+        var req = new VendaBalcaoRequest(List.of(new ItemVendaRequest(2L, 5)), null, null,
+                List.of(new PagamentoRequest(FormaPagamento.PIX, new BigDecimal("150.00"))));
+
+        assertThatThrownBy(() -> service.venderBalcao(req, null))
+                .isInstanceOf(RegraNegocioException.class)
+                .hasMessageContaining("concluir a venda de balcão")
+                .hasMessageContaining("Estoque insuficiente");
+        verifyNoInteractions(movimentacaoService);
     }
 
     @Test

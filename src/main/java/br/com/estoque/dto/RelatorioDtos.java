@@ -1,6 +1,7 @@
 package br.com.estoque.dto;
 
 import br.com.estoque.domain.FormaPagamento;
+import br.com.estoque.domain.TipoComanda;
 import br.com.estoque.domain.UnidadeMedida;
 
 import java.math.BigDecimal;
@@ -33,6 +34,8 @@ public final class RelatorioDtos {
             BigDecimal ticketMedio,
             /** Valor recebido por forma; o troco já sai do dinheiro. */
             List<VendaPorForma> porForma,
+            /** Mesa x balcão (só os tipos com venda no período). */
+            List<VendaPorTipo> porTipo,
             /** Um registro por dia do período, inclusive os sem venda. */
             List<VendaPorDia> porDia,
             /** 24 registros (0 a 23h, hora local do fechamento), somando todos os dias do período. */
@@ -41,6 +44,9 @@ public final class RelatorioDtos {
     }
 
     public record VendaPorForma(FormaPagamento forma, BigDecimal valor) {
+    }
+
+    public record VendaPorTipo(TipoComanda tipo, long comandas, BigDecimal faturamento) {
     }
 
     public record VendaPorDia(LocalDate data, long comandas, BigDecimal faturamento) {
@@ -130,6 +136,7 @@ public final class RelatorioDtos {
     /** estornada = foi fechada (estoque baixado e cobrada) e depois cancelada. */
     public record ComandaCancelada(
             Long id,
+            TipoComanda tipo,
             int numero,
             String mesa,
             String cliente,
