@@ -45,6 +45,10 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long>, JpaSpec
     @Query("select count(p) from Produto p where p.ativo = true and p.quantidade <= p.estoqueMinimo")
     long contarAbaixoDoMinimo();
 
+    /** Ativos sem estoque (saldo zero). Também estão entre os que precisam de reposição. */
+    @Query("select count(p) from Produto p where p.ativo = true and p.quantidade <= 0")
+    long contarSemEstoque();
+
     @Query("select coalesce(sum(p.precoCusto * p.quantidade), 0) from Produto p where p.ativo = true")
     BigDecimal valorTotalEmEstoque();
 }

@@ -121,6 +121,7 @@ public class ProdutoService {
         return new DashboardResumo(
                 produtoRepository.contarAtivos(),
                 produtoRepository.contarAbaixoDoMinimo(),
+                produtoRepository.contarSemEstoque(),
                 produtoRepository.valorTotalEmEstoque(),
                 movimentacaoService.contarHoje());
     }
