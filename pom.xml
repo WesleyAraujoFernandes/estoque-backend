@@ -50,6 +50,12 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
 
+        <!-- E-mail (avisos de estoque baixo) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Validação -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

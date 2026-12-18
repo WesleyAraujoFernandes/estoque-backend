@@ -143,15 +143,16 @@ public class ProdutoService {
     }
 
     /**
-     * Produtos ativos que precisam de reposição (saldo no mínimo ou abaixo), do mais crítico para o
-     * menos: zerados primeiro, depois pela proporção saldo/mínimo, depois pelo nome.
+     * Do mais crítico para o menos: zerados primeiro, depois pela proporção saldo/mínimo, depois pelo nome.
      */
+    public static final Comparator<Produto> ORDEM_REPOSICAO = Comparator.comparing((Produto p) -> p.getQuantidade() > 0)
+            .thenComparingDouble(p -> p.getEstoqueMinimo() == 0 ? 1.0 : (double) p.getQuantidade() / p.getEstoqueMinimo())
+            .thenComparing(Produto::getNome, String.CASE_INSENSITIVE_ORDER);
+
+    /** Produtos ativos que precisam de reposição (saldo no mínimo ou abaixo), do mais crítico para o menos. */
     public List<ProdutoResponse> reposicao() {
         return produtoRepository.findParaReposicao().stream()
-                .sorted(Comparator.comparing((Produto p) -> p.getQuantidade() > 0)
-                        .thenComparingDouble(p -> p.getEstoqueMinimo() == 0 ? 1.0
-                                : (double) p.getQuantidade() / p.getEstoqueMinimo())
-                        .thenComparing(Produto::getNome, String.CASE_INSENSITIVE_ORDER))
+                .sorted(ORDEM_REPOSICAO)
                 .map(ProdutoResponse::from)
                 .toList();
     }
