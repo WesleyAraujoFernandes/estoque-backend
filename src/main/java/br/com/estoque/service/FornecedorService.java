@@ -73,7 +73,7 @@ public class FornecedorService {
     @Transactional
     public void excluir(Long id) {
         Fornecedor f = obter(id);
-        if (produtoRepository.existsByFornecedorId(id)) {
+        if (produtoRepository.existsByFornecedoresFornecedorId(id)) {
             f.inativar();
         } else {
             fornecedorRepository.delete(f);

@@ -1,7 +1,6 @@
 package br.com.estoque.service;
 
 import br.com.estoque.domain.Categoria;
-import br.com.estoque.domain.Fornecedor;
 import br.com.estoque.domain.Produto;
 import br.com.estoque.domain.TipoMovimentacao;
 import br.com.estoque.dto.DashboardResumo;
@@ -10,7 +9,6 @@ import br.com.estoque.dto.ProdutoDtos.ProdutoRequest;
 import br.com.estoque.dto.ProdutoDtos.ProdutoResponse;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
-import br.com.estoque.exception.RegraNegocioException;
 import br.com.estoque.repository.ProdutoRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Pageable;
@@ -58,7 +56,7 @@ public class ProdutoService {
                 ps.add(cb.equal(root.get("categoria").get("id"), f.categoriaId()));
             }
             if (f.fornecedorId() != null) {
-                ps.add(cb.equal(root.get("fornecedor").get("id"), f.fornecedorId()));
+                ps.add(cb.equal(root.join("fornecedores").get("fornecedor").get("id"), f.fornecedorId()));
             }
             if (f.ativo() != null) {
                 ps.add(cb.equal(root.get("ativo"), f.ativo()));
@@ -135,18 +133,15 @@ public class ProdutoService {
 
     private void aplicarDados(Produto produto, String sku, ProdutoRequest req) {
         Categoria categoria = categoriaService.obter(req.categoriaId());
-        Fornecedor fornecedor = null;
-        if (req.fornecedorId() != null) {
-            fornecedor = fornecedorService.obter(req.fornecedorId());
-            boolean trocouFornecedor = produto.getFornecedor() == null
-                    || !produto.getFornecedor().getId().equals(fornecedor.getId());
-            if (!fornecedor.isAtivo() && trocouFornecedor) {
-                throw new RegraNegocioException("Fornecedor inativo não pode ser vinculado ao produto");
-            }
-        }
         produto.atualizarDados(sku, req.nome().trim(), req.descricao(), req.unidade(),
-                req.precoCusto(), req.precoVenda(), req.estoqueMinimo(), categoria, fornecedor);
+                req.precoCusto(), req.precoVenda(), req.estoqueMinimo(), categoria);
         produto.definirEstoqueIdeal(req.estoqueIdeal());
+        if (req.fornecedores() != null) {
+            produto.definirFornecedores(req.fornecedores().stream()
+                    .map(f -> new Produto.Oferta(fornecedorService.obter(f.fornecedorId()), f.precoEmbalagem(),
+                            f.unidadesPorEmbalagem()))
+                    .toList());
+        }
     }
 
     /**

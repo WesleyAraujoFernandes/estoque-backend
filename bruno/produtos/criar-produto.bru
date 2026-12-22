@@ -21,7 +21,9 @@ body:json {
     "estoqueMinimo": 10,
     "estoqueIdeal": 48,
     "categoriaId": {{categoriaId}},
-    "fornecedorId": {{fornecedorId}},
+    "fornecedores": [
+      { "fornecedorId": {{fornecedorId}}, "precoEmbalagem": 42.00, "unidadesPorEmbalagem": 12 }
+    ],
     "estoqueInicial": 24
   }
 }
@@ -40,7 +42,8 @@ script:post-response {
 docs {
   Unidades: UN, CX, PC, KG, LT, MT, PCT.
 
-  `estoqueInicial` gera uma ENTRADA automática. `fornecedorId` e `estoqueIdeal` são opcionais.
+  `estoqueInicial` gera uma ENTRADA automática. `fornecedores` e `estoqueIdeal` são opcionais.
+  Cada fornecedor tem o preço da embalagem e quantas unidades vêm nela.
 
   Não há rota para excluir produto: cada envio deixa um produto novo no banco.
 }

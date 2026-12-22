@@ -90,7 +90,7 @@ class ComissaoTest {
         c.fechar(true, null, null, pix("110"), null);
         c.registrarComissao(ZONA);
 
-        p.atualizarDados("SKU-1", "Prato", null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal("150"), 0, null, null);
+        p.atualizarDados("SKU-1", "Prato", null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal("150"), 0, null);
 
         assertThat(c.getItens().get(0).getTotal()).isEqualByComparingTo("100");
         assertThat(c.getSubtotal()).isEqualByComparingTo("100");
@@ -124,7 +124,7 @@ class ComissaoTest {
         Comanda c = new Comanda(1, "5", null, null, garcom(), null);
         ReflectionTestUtils.setField(c, "abertaEm", OffsetDateTime.parse(abertaEm));
         Produto p = new Produto("SKU-1", "Prato");
-        p.atualizarDados("SKU-1", "Prato", null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal("100"), 0, null, null);
+        p.atualizarDados("SKU-1", "Prato", null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal("100"), 0, null);
         ReflectionTestUtils.setField(p, "id", 1L);
         c.lancarItem(p, 1, null, null);
         return c;

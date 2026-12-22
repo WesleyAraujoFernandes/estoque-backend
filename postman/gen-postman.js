@@ -67,7 +67,7 @@ const fornecedorBody = { nome: 'Distribuidora Exemplo Ltda', cnpj: '123456780001
 const produtoBody = {
   sku: 'REFRI-LATA-350', nome: 'Refrigerante lata 350ml', descricao: 'Lata 350ml', unidade: 'UN',
   precoCusto: 3.5, precoVenda: 7.0, estoqueMinimo: 10, estoqueIdeal: 48,
-  categoriaId: '{{categoriaId}}', fornecedorId: '{{fornecedorId}}', estoqueInicial: 24,
+  categoriaId: '{{categoriaId}}', fornecedores: [{ fornecedorId: '{{fornecedorId}}', precoEmbalagem: 42.0, unidadesPorEmbalagem: 12 }], estoqueInicial: 24,
 };
 
 
@@ -129,7 +129,7 @@ const items = [
     req('Buscar produto', 'GET', 'api/produtos/{{produtoId}}'),
     req('Criar produto', 'POST', 'api/produtos', {
       body: produtoBody, test: saveId('produtoId'),
-      description: 'Unidades: UN, CX, PC, KG, LT, MT, PCT. `estoqueInicial` gera uma ENTRADA automática. `fornecedorId` e `estoqueIdeal` são opcionais.',
+      description: 'Unidades: UN, CX, PC, KG, LT, MT, PCT. `estoqueInicial` gera uma ENTRADA automática. `fornecedores` e `estoqueIdeal` são opcionais. Cada fornecedor tem o preço da embalagem e quantas unidades vêm nela.',
     }),
     req('Atualizar produto', 'PUT', 'api/produtos/{{produtoId}}', {
       body: { ...produtoBody, precoVenda: 7.5, estoqueInicial: undefined },

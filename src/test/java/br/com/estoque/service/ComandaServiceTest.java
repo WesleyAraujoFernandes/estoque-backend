@@ -258,7 +258,7 @@ class ComandaServiceTest {
     private static Produto produto(Long id, String nome, String precoVenda, int saldo) {
         Produto p = new Produto("SKU-" + id, nome);
         p.atualizarDados("SKU-" + id, nome, null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal(precoVenda),
-                0, null, null);
+                0, null);
         p.aplicarMovimentacao(TipoMovimentacao.ENTRADA, saldo);
         ReflectionTestUtils.setField(p, "id", id);
         return p;

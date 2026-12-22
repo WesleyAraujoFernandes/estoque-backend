@@ -59,7 +59,7 @@ class ProdutoTest {
 
     private void minimoEIdeal(int minimo, Integer ideal) {
         produto.atualizarDados("SKU-1", "Caneta azul", null, UnidadeMedida.UN, java.math.BigDecimal.ONE,
-                java.math.BigDecimal.TEN, minimo, null, null);
+                java.math.BigDecimal.TEN, minimo, null);
         produto.definirEstoqueIdeal(ideal);
     }
 

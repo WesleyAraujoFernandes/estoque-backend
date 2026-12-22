@@ -1,11 +1,13 @@
 package br.com.estoque.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "fornecedor")
+@BatchSize(size = 100)
 public class Fornecedor {
 
     @Id

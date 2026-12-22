@@ -584,10 +584,10 @@
                 "produtos"
               ]
             },
-            "description": "Unidades: UN, CX, PC, KG, LT, MT, PCT. `estoqueInicial` gera uma ENTRADA automática. `fornecedorId` e `estoqueIdeal` são opcionais.",
+            "description": "Unidades: UN, CX, PC, KG, LT, MT, PCT. `estoqueInicial` gera uma ENTRADA automática. `fornecedores` e `estoqueIdeal` são opcionais. Cada fornecedor tem o preço da embalagem e quantas unidades vêm nela.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sku\": \"REFRI-LATA-350\",\n  \"nome\": \"Refrigerante lata 350ml\",\n  \"descricao\": \"Lata 350ml\",\n  \"unidade\": \"UN\",\n  \"precoCusto\": 3.5,\n  \"precoVenda\": 7,\n  \"estoqueMinimo\": 10,\n  \"estoqueIdeal\": 48,\n  \"categoriaId\": {{categoriaId}},\n  \"fornecedorId\": {{fornecedorId}},\n  \"estoqueInicial\": 24\n}",
+              "raw": "{\n  \"sku\": \"REFRI-LATA-350\",\n  \"nome\": \"Refrigerante lata 350ml\",\n  \"descricao\": \"Lata 350ml\",\n  \"unidade\": \"UN\",\n  \"precoCusto\": 3.5,\n  \"precoVenda\": 7,\n  \"estoqueMinimo\": 10,\n  \"estoqueIdeal\": 48,\n  \"categoriaId\": {{categoriaId}},\n  \"fornecedores\": [\n    {\n      \"fornecedorId\": {{fornecedorId}},\n      \"precoEmbalagem\": 42,\n      \"unidadesPorEmbalagem\": 12\n    }\n  ],\n  \"estoqueInicial\": 24\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -634,7 +634,7 @@
             "description": "O saldo só muda via movimentações.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"sku\": \"REFRI-LATA-350\",\n  \"nome\": \"Refrigerante lata 350ml\",\n  \"descricao\": \"Lata 350ml\",\n  \"unidade\": \"UN\",\n  \"precoCusto\": 3.5,\n  \"precoVenda\": 7.5,\n  \"estoqueMinimo\": 10,\n  \"estoqueIdeal\": 48,\n  \"categoriaId\": {{categoriaId}},\n  \"fornecedorId\": {{fornecedorId}}\n}",
+              "raw": "{\n  \"sku\": \"REFRI-LATA-350\",\n  \"nome\": \"Refrigerante lata 350ml\",\n  \"descricao\": \"Lata 350ml\",\n  \"unidade\": \"UN\",\n  \"precoCusto\": 3.5,\n  \"precoVenda\": 7.5,\n  \"estoqueMinimo\": 10,\n  \"estoqueIdeal\": 48,\n  \"categoriaId\": {{categoriaId}},\n  \"fornecedores\": [\n    {\n      \"fornecedorId\": {{fornecedorId}},\n      \"precoEmbalagem\": 42,\n      \"unidadesPorEmbalagem\": 12\n    }\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"

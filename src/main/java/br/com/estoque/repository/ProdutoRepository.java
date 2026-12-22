@@ -14,12 +14,12 @@ import java.util.Optional;
 
 public interface ProdutoRepository extends JpaRepository<Produto, Long>, JpaSpecificationExecutor<Produto> {
 
-    /** Carrega categoria e fornecedor junto para evitar N+1 na listagem. */
+    /** Carrega a categoria junto para evitar N+1 na listagem (os fornecedores vêm em lotes). */
     @Override
-    @EntityGraph(attributePaths = {"categoria", "fornecedor"})
+    @EntityGraph(attributePaths = {"categoria"})
     Page<Produto> findAll(Specification<Produto> spec, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"categoria", "fornecedor"})
+    @EntityGraph(attributePaths = {"categoria"})
     Optional<Produto> findWithRelacionamentosById(Long id);
 
     /** Trava a linha do produto enquanto o saldo é alterado (evita saldo errado em saídas simultâneas). */
@@ -38,12 +38,12 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long>, JpaSpec
 
     boolean existsByCategoriaId(Long categoriaId);
 
-    boolean existsByFornecedorId(Long fornecedorId);
+    boolean existsByFornecedoresFornecedorId(Long fornecedorId);
 
     @Query("select count(p) from Produto p where p.ativo = true")
     long contarAtivos();
 
-    @EntityGraph(attributePaths = {"categoria", "fornecedor"})
+    @EntityGraph(attributePaths = {"categoria"})
     @Query("select p from Produto p where p.ativo = true and p.quantidade <= p.estoqueMinimo")
     List<Produto> findParaReposicao();
 
