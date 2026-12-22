@@ -1,0 +1,1771 @@
+{
+  "info": {
+    "name": "estoque-requisicoes",
+    "description": "Endpoints de `br.com.estoque.controller`. Selecione o ambiente \"Estoque - Local\" e rode **Autenticação › Login** primeiro: o token é salvo e usado por toda a coleção. As requisições de criação salvam o id retornado (categoriaId, produtoId, comandaId...).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "Autenticação",
+      "description": "Login público; demais rotas exigem o token JWT.",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Rota pública. Salva o token na variável de ambiente `token`, usada por toda a coleção.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{senha}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "const json = pm.response.json();",
+                  "pm.environment.set(\"token\", json.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Usuário logado (me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Alterar minha senha",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/senha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "senha"
+              ]
+            },
+            "description": "Troca a senha do usuário logado (exige a senha atual). Nova senha: 8 a 72 caracteres. Retorna 204.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senhaAtual\": \"{{senha}}\",\n  \"novaSenha\": \"novaSenha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Categorias",
+      "description": "Leitura: qualquer usuário logado. Escrita: ADMIN e GERENTE.",
+      "item": [
+        {
+          "name": "Listar categorias",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categorias"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar categoria",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{categoriaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categorias",
+                "{{categoriaId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Criar categoria",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categorias"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Bebidas\",\n  \"descricao\": \"Refrigerantes, sucos e águas\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"categoriaId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar categoria",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{categoriaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categorias",
+                "{{categoriaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Bebidas\",\n  \"descricao\": \"Bebidas em geral\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Excluir categoria",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/categorias/{{categoriaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "categorias",
+                "{{categoriaId}}"
+              ]
+            },
+            "description": "Retorna 204."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Fornecedores",
+      "description": "Leitura: qualquer usuário logado. Escrita: ADMIN e GERENTE.",
+      "item": [
+        {
+          "name": "Listar fornecedores",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "fornecedores"
+              ],
+              "query": [
+                {
+                  "key": "nome",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Filtro por nome"
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true,
+                  "description": "Página (começa em 0)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Itens por página"
+                },
+                {
+                  "key": "sort",
+                  "value": "nome,asc",
+                  "disabled": true,
+                  "description": "Campo,direção"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar fornecedor",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "fornecedores",
+                "{{fornecedorId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Criar fornecedor",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "fornecedores"
+              ]
+            },
+            "description": "CNPJ: 14 dígitos, só números (ou vazio).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Distribuidora Exemplo Ltda\",\n  \"cnpj\": \"12345678000190\",\n  \"email\": \"contato@exemplo.com\",\n  \"telefone\": \"(11) 99999-0000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"fornecedorId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar fornecedor",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "fornecedores",
+                "{{fornecedorId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Distribuidora Exemplo Ltda\",\n  \"cnpj\": \"12345678000190\",\n  \"email\": \"contato@exemplo.com\",\n  \"telefone\": \"(11) 3333-0000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ativar fornecedor",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/ativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "fornecedores",
+                "{{fornecedorId}}",
+                "ativar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Inativar fornecedor",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}/inativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "fornecedores",
+                "{{fornecedorId}}",
+                "inativar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Excluir fornecedor",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/fornecedores/{{fornecedorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "fornecedores",
+                "{{fornecedorId}}"
+              ]
+            },
+            "description": "Exclui o fornecedor, ou apenas o inativa se houver produtos vinculados. Retorna 204."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Produtos",
+      "description": "Leitura: qualquer usuário logado. Escrita: ADMIN e GERENTE.",
+      "item": [
+        {
+          "name": "Listar produtos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "produtos"
+              ],
+              "query": [
+                {
+                  "key": "busca",
+                  "value": "",
+                  "disabled": true,
+                  "description": "Texto (nome/SKU)"
+                },
+                {
+                  "key": "categoriaId",
+                  "value": "{{categoriaId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "fornecedorId",
+                  "value": "{{fornecedorId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "ativo",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "abaixoDoMinimo",
+                  "value": "true",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true,
+                  "description": "Página (começa em 0)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Itens por página"
+                },
+                {
+                  "key": "sort",
+                  "value": "nome,asc",
+                  "disabled": true,
+                  "description": "Campo,direção"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Produtos para reposição",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/produtos/reposicao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "produtos",
+                "reposicao"
+              ]
+            },
+            "description": "Produtos ativos no estoque mínimo ou abaixo, do mais crítico para o menos."
+          }
+        },
+        {
+          "name": "Buscar produto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/produtos/{{produtoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "produtos",
+                "{{produtoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Criar produto",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/produtos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "produtos"
+              ]
+            },
+            "description": "Unidades: UN, CX, PC, KG, LT, MT, PCT. `estoqueInicial` gera uma ENTRADA automática. `fornecedorId` e `estoqueIdeal` são opcionais.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"REFRI-LATA-350\",\n  \"nome\": \"Refrigerante lata 350ml\",\n  \"descricao\": \"Lata 350ml\",\n  \"unidade\": \"UN\",\n  \"precoCusto\": 3.5,\n  \"precoVenda\": 7,\n  \"estoqueMinimo\": 10,\n  \"estoqueIdeal\": 48,\n  \"categoriaId\": {{categoriaId}},\n  \"fornecedorId\": {{fornecedorId}},\n  \"estoqueInicial\": 24\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"produtoId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar produto",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/produtos/{{produtoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "produtos",
+                "{{produtoId}}"
+              ]
+            },
+            "description": "O saldo só muda via movimentações.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sku\": \"REFRI-LATA-350\",\n  \"nome\": \"Refrigerante lata 350ml\",\n  \"descricao\": \"Lata 350ml\",\n  \"unidade\": \"UN\",\n  \"precoCusto\": 3.5,\n  \"precoVenda\": 7.5,\n  \"estoqueMinimo\": 10,\n  \"estoqueIdeal\": 48,\n  \"categoriaId\": {{categoriaId}},\n  \"fornecedorId\": {{fornecedorId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ativar produto",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/produtos/{{produtoId}}/ativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "produtos",
+                "{{produtoId}}",
+                "ativar"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Inativar produto",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/produtos/{{produtoId}}/inativar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "produtos",
+                "{{produtoId}}",
+                "inativar"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Movimentações",
+      "description": "Qualquer perfil (ADMIN, GERENTE e OPERADOR).",
+      "item": [
+        {
+          "name": "Listar movimentações",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movimentacoes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movimentacoes"
+              ],
+              "query": [
+                {
+                  "key": "produtoId",
+                  "value": "{{produtoId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "tipo",
+                  "value": "ENTRADA",
+                  "disabled": true,
+                  "description": "ENTRADA, SAIDA ou AJUSTE"
+                },
+                {
+                  "key": "dataInicio",
+                  "value": "{{dataInicio}}",
+                  "disabled": true,
+                  "description": "AAAA-MM-DD"
+                },
+                {
+                  "key": "dataFim",
+                  "value": "{{dataFim}}",
+                  "disabled": true,
+                  "description": "AAAA-MM-DD"
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true,
+                  "description": "Página (começa em 0)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Itens por página"
+                },
+                {
+                  "key": "sort",
+                  "value": "dataMovimentacao,desc",
+                  "disabled": true,
+                  "description": "Campo,direção"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar movimentação",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/movimentacoes/{{movimentacaoId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movimentacoes",
+                "{{movimentacaoId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Registrar entrada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/movimentacoes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movimentacoes"
+              ]
+            },
+            "description": "`custoUnitario` (opcional, só em ENTRADA) atualiza o preço de custo do produto.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"tipo\": \"ENTRADA\",\n  \"quantidade\": 12,\n  \"custoUnitario\": 3.6,\n  \"documento\": \"NF 1234\",\n  \"observacao\": \"Compra semanal\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"movimentacaoId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar saída",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/movimentacoes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movimentacoes"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"tipo\": \"SAIDA\",\n  \"quantidade\": 2,\n  \"observacao\": \"Avaria\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"movimentacaoId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registrar ajuste (inventário)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/movimentacoes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "movimentacoes"
+              ]
+            },
+            "description": "No AJUSTE, `quantidade` é o novo saldo contado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"tipo\": \"AJUSTE\",\n  \"quantidade\": 30,\n  \"observacao\": \"Contagem de inventário\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"movimentacaoId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Comandas",
+      "description": "Qualquer perfil. Cancelar comanda já fechada (estorno): só ADMIN e GERENTE.",
+      "item": [
+        {
+          "name": "Comandas abertas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/abertas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "abertas"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Histórico (fechadas e canceladas)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "FECHADA",
+                  "disabled": true,
+                  "description": "FECHADA ou CANCELADA"
+                },
+                {
+                  "key": "tipo",
+                  "value": "MESA",
+                  "disabled": true,
+                  "description": "MESA ou BALCAO"
+                },
+                {
+                  "key": "numero",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "dataInicio",
+                  "value": "{{dataInicio}}",
+                  "disabled": true,
+                  "description": "AAAA-MM-DD (data de encerramento)"
+                },
+                {
+                  "key": "dataFim",
+                  "value": "{{dataFim}}",
+                  "disabled": true,
+                  "description": "AAAA-MM-DD"
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true,
+                  "description": "Página (começa em 0)"
+                },
+                {
+                  "key": "size",
+                  "value": "20",
+                  "disabled": true,
+                  "description": "Itens por página"
+                },
+                {
+                  "key": "sort",
+                  "value": "encerradaEm,desc",
+                  "disabled": true,
+                  "description": "Campo,direção"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar comanda",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/{{comandaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "{{comandaId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Abrir comanda",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas"
+              ]
+            },
+            "description": "409 se já houver uma comanda aberta com o mesmo número.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": 10,\n  \"mesa\": \"5\",\n  \"cliente\": \"João\",\n  \"observacao\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"comandaId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar comanda",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/{{comandaId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "{{comandaId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"numero\": 10,\n  \"mesa\": \"6\",\n  \"cliente\": \"João\",\n  \"observacao\": \"Mudou de mesa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lançar item",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/{{comandaId}}/itens",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "{{comandaId}}",
+                "itens"
+              ]
+            },
+            "description": "Usa o preço de venda atual do produto. Salva o id do último item em `itemId`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"produtoId\": {{produtoId}},\n  \"quantidade\": 2,\n  \"observacao\": \"Gelado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"itemId\", json.itens[json.itens.length - 1].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alterar quantidade do item (+/−)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/{{comandaId}}/itens/{{itemId}}/quantidade",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "{{comandaId}}",
+                "itens",
+                "{{itemId}}",
+                "quantidade"
+              ]
+            },
+            "description": "Soma `delta` (positivo ou negativo) à quantidade; chegando a zero, o item é cancelado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"delta\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancelar item",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/{{comandaId}}/itens/{{itemId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "{{comandaId}}",
+                "itens",
+                "{{itemId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Fechar comanda",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/{{comandaId}}/fechar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "{{comandaId}}",
+                "fechar"
+              ]
+            },
+            "description": "Confere pagamentos e baixa o estoque. Formas: DINHEIRO, PIX, DEBITO, CREDITO. Ajuste o valor ao total da comanda (veja \"Buscar comanda\").",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"taxaServico\": true,\n  \"desconto\": 0,\n  \"pessoas\": 1,\n  \"pagamentos\": [\n    {\n      \"forma\": \"PIX\",\n      \"valor\": 50\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancelar comanda",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/{{comandaId}}/cancelar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "{{comandaId}}",
+                "cancelar"
+              ]
+            },
+            "description": "Aberta: sem cobrança e sem mexer no estoque. Fechada (só ADMIN e GERENTE): desfaz a venda e devolve os itens ao estoque.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motivo\": \"Cliente desistiu\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Venda de balcão",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/balcao",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "balcao"
+              ]
+            },
+            "description": "Itens e pagamento de uma vez; já sai fechada e baixa o estoque.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"itens\": [\n    {\n      \"produtoId\": {{produtoId}},\n      \"quantidade\": 1\n    }\n  ],\n  \"cliente\": \"Maria\",\n  \"desconto\": 0,\n  \"pagamentos\": [\n    {\n      \"forma\": \"DINHEIRO\",\n      \"valor\": 10\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"comandaId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "description": "Qualquer usuário logado.",
+      "item": [
+        {
+          "name": "Resumo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/dashboard/resumo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                "resumo"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Relatórios",
+      "description": "Só ADMIN e GERENTE. Períodos de até um ano, fim inclusivo.",
+      "item": [
+        {
+          "name": "Vendas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/vendas?dataInicio={{dataInicio}}&dataFim={{dataFim}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "relatorios",
+                "vendas"
+              ],
+              "query": [
+                {
+                  "key": "dataInicio",
+                  "value": "{{dataInicio}}",
+                  "description": "AAAA-MM-DD"
+                },
+                {
+                  "key": "dataFim",
+                  "value": "{{dataFim}}",
+                  "description": "AAAA-MM-DD (inclusivo)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Produtos vendidos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/produtos-vendidos?dataInicio={{dataInicio}}&dataFim={{dataFim}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "relatorios",
+                "produtos-vendidos"
+              ],
+              "query": [
+                {
+                  "key": "dataInicio",
+                  "value": "{{dataInicio}}",
+                  "description": "AAAA-MM-DD"
+                },
+                {
+                  "key": "dataFim",
+                  "value": "{{dataFim}}",
+                  "description": "AAAA-MM-DD (inclusivo)"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Posição do estoque",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/estoque?somenteAbaixoDoMinimo=false",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "relatorios",
+                "estoque"
+              ],
+              "query": [
+                {
+                  "key": "categoriaId",
+                  "value": "{{categoriaId}}",
+                  "disabled": true
+                },
+                {
+                  "key": "somenteAbaixoDoMinimo",
+                  "value": "false"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancelamentos e ajustes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/relatorios/cancelamentos?dataInicio={{dataInicio}}&dataFim={{dataFim}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "relatorios",
+                "cancelamentos"
+              ],
+              "query": [
+                {
+                  "key": "dataInicio",
+                  "value": "{{dataInicio}}",
+                  "description": "AAAA-MM-DD"
+                },
+                {
+                  "key": "dataFim",
+                  "value": "{{dataFim}}",
+                  "description": "AAAA-MM-DD (inclusivo)"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Avisos de estoque",
+      "description": "ADMIN e GERENTE, exceto \"Confirmar pelo link\" (pública).",
+      "item": [
+        {
+          "name": "Minhas preferências",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/avisos-estoque/preferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "avisos-estoque",
+                "preferencias"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Salvar preferências",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/avisos-estoque/preferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "avisos-estoque",
+                "preferencias"
+              ]
+            },
+            "description": "Canais: EMAIL, SMS, WHATSAPP (WhatsApp exige `whatsapp`). Modo: INTERVALO (usa `intervaloHoras`, 1–24) ou DIARIO (usa `horario`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"ativo\": true,\n  \"canais\": [\n    \"EMAIL\"\n  ],\n  \"modo\": \"INTERVALO\",\n  \"intervaloHoras\": 4,\n  \"horario\": \"08:00:00\",\n  \"whatsapp\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Enviar teste",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/avisos-estoque/preferencias/teste?canal=EMAIL",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "avisos-estoque",
+                "preferencias",
+                "teste"
+              ],
+              "query": [
+                {
+                  "key": "canal",
+                  "value": "EMAIL",
+                  "description": "EMAIL, SMS ou WHATSAPP"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Aviso pendente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/avisos-estoque/pendente",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "avisos-estoque",
+                "pendente"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Confirmar recebimento",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/avisos-estoque/confirmar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "avisos-estoque",
+                "confirmar"
+              ]
+            },
+            "description": "Retorna 204."
+          }
+        },
+        {
+          "name": "Confirmar pelo link (público)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/avisos-estoque/confirmar-link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "avisos-estoque",
+                "confirmar-link"
+              ]
+            },
+            "description": "Rota pública: o token que vem no link da mensagem é a credencial.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"COLE_AQUI_O_TOKEN_DO_LINK\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Usuários",
+      "description": "Somente ADMIN.",
+      "item": [
+        {
+          "name": "Listar usuários",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Buscar usuário",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "{{usuarioId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Criar usuário",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/usuarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios"
+              ]
+            },
+            "description": "Perfis: ADMIN, GERENTE, OPERADOR. Senha: 8 a 72 caracteres.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Operador Teste\",\n  \"email\": \"operador@estoque.local\",\n  \"senha\": \"senha12345\",\n  \"perfil\": \"OPERADOR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"usuarioId\", json.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Atualizar usuário",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "{{usuarioId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Operador Teste\",\n  \"email\": \"operador@estoque.local\",\n  \"perfil\": \"GERENTE\",\n  \"ativo\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Redefinir senha",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/usuarios/{{usuarioId}}/senha",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "usuarios",
+                "{{usuarioId}}",
+                "senha"
+              ]
+            },
+            "description": "Retorna 204.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"novaSenha\": \"outraSenha123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
