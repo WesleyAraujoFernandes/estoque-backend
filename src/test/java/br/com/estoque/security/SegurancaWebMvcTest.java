@@ -1,6 +1,7 @@
 package br.com.estoque.security;
 
 import br.com.estoque.config.CorsConfig;
+import br.com.estoque.controller.AlertaController;
 import br.com.estoque.controller.AuthController;
 import br.com.estoque.controller.CategoriaController;
 import br.com.estoque.controller.DashboardController;
@@ -14,6 +15,7 @@ import br.com.estoque.domain.Usuario;
 import br.com.estoque.dto.CategoriaDtos.CategoriaResponse;
 import br.com.estoque.dto.PageResponse;
 import br.com.estoque.repository.UsuarioRepository;
+import br.com.estoque.service.AlertaService;
 import br.com.estoque.service.CategoriaService;
 import br.com.estoque.service.FornecedorService;
 import br.com.estoque.service.MovimentacaoService;
@@ -39,6 +41,7 @@ import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -47,7 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Testa a cadeia de segurança de verdade (filtros, JWT assinado e @PreAuthorize),
  * com os serviços simulados. Não precisa de banco.
  */
-@WebMvcTest(controllers = {AuthController.class, CategoriaController.class, DashboardController.class,
+@WebMvcTest(controllers = {AlertaController.class, AuthController.class, CategoriaController.class, DashboardController.class,
         FornecedorController.class, MovimentacaoController.class, ProdutoController.class, RelatorioController.class,
         UsuarioController.class})
 @Import({SecurityConfig.class, CorsConfig.class, JwtService.class, UsuarioDetailsService.class,
@@ -71,6 +74,8 @@ class SegurancaWebMvcTest {
     private UsuarioRepository usuarioRepository;
     @MockitoBean
     private UsuarioService usuarioService;
+    @MockitoBean
+    private AlertaService alertaService;
     @MockitoBean
     private CategoriaService categoriaService;
     @MockitoBean
@@ -210,6 +215,34 @@ class SegurancaWebMvcTest {
     void gerenteVeRelatorios() throws Exception {
         mvc.perform(get("/api/relatorios/estoque").header(HttpHeaders.AUTHORIZATION, bearer(gerente)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void operadorNaoAcessaAlertas() throws Exception {
+        for (String url : List.of("/api/alertas", "/api/alertas/pendentes")) {
+            mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(operador)))
+                    .andExpect(status().isForbidden());
+        }
+        mvc.perform(post("/api/alertas/descartar").header(HttpHeaders.AUTHORIZATION, bearer(operador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[1]}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void gerenteDescartaAlertasSoEmSeuNome() throws Exception {
+        mvc.perform(get("/api/alertas/pendentes").header(HttpHeaders.AUTHORIZATION, bearer(gerente)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/alertas/descartar").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[1,2]}"))
+                .andExpect(status().isNoContent());
+        verify(alertaService).descartar(gerente.getId(), List.of(1L, 2L));
+    }
+
+    @Test
+    void descartarSemIdsRetorna400() throws Exception {
+        mvc.perform(post("/api/alertas/descartar").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[]}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

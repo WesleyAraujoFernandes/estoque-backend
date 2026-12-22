@@ -30,13 +30,16 @@ public class ProdutoService {
     private final CategoriaService categoriaService;
     private final FornecedorService fornecedorService;
     private final MovimentacaoService movimentacaoService;
+    private final AlertaService alertaService;
 
     public ProdutoService(ProdutoRepository produtoRepository, CategoriaService categoriaService,
-            FornecedorService fornecedorService, MovimentacaoService movimentacaoService) {
+            FornecedorService fornecedorService, MovimentacaoService movimentacaoService,
+            AlertaService alertaService) {
         this.produtoRepository = produtoRepository;
         this.categoriaService = categoriaService;
         this.fornecedorService = fornecedorService;
         this.movimentacaoService = movimentacaoService;
+        this.alertaService = alertaService;
     }
 
     public record Filtro(String busca, Long categoriaId, Long fornecedorId, Boolean ativo, Boolean abaixoDoMinimo) {
@@ -87,6 +90,8 @@ public class ProdutoService {
         if (req.estoqueInicial() != null && req.estoqueInicial() > 0) {
             movimentacaoService.registrar(produto, TipoMovimentacao.ENTRADA, req.estoqueInicial(),
                     null, null, "Estoque inicial");
+        } else {
+            alertaService.sincronizar(produto); // sem saldo inicial, já nasce sem estoque
         }
         produtoRepository.flush(); // garante versão/datas atualizadas na resposta
         return ProdutoResponse.from(produto);
@@ -101,6 +106,7 @@ public class ProdutoService {
             throw new ConflitoException("Já existe um produto com o SKU " + sku);
         }
         aplicarDados(produto, sku, req);
+        alertaService.sincronizar(produto); // o estoque mínimo pode ter mudado
         produtoRepository.flush();
         return ProdutoResponse.from(produto);
     }
@@ -113,6 +119,7 @@ public class ProdutoService {
         } else {
             produto.inativar();
         }
+        alertaService.sincronizar(produto);
         produtoRepository.flush();
         return ProdutoResponse.from(produto);
     }

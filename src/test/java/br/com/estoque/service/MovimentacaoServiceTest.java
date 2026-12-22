@@ -29,13 +29,16 @@ class MovimentacaoServiceTest {
     private MovimentacaoRepository movimentacaoRepository;
     @Mock
     private ProdutoRepository produtoRepository;
+    @Mock
+    private AlertaService alertaService;
 
     private MovimentacaoService service;
     private Produto produto;
 
     @BeforeEach
     void setUp() {
-        service = new MovimentacaoService(movimentacaoRepository, produtoRepository, "America/Sao_Paulo");
+        service = new MovimentacaoService(movimentacaoRepository, produtoRepository, alertaService,
+                "America/Sao_Paulo");
         produto = new Produto("SKU-1", "Caneta azul");
         produto.aplicarMovimentacao(TipoMovimentacao.ENTRADA, 10);
     }
@@ -50,6 +53,7 @@ class MovimentacaoServiceTest {
         assertThat(resp.saldoAnterior()).isEqualTo(10);
         assertThat(resp.saldoPosterior()).isEqualTo(7);
         assertThat(produto.getQuantidade()).isEqualTo(7);
+        verify(alertaService).sincronizar(produto);
     }
 
     @Test

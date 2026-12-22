@@ -30,13 +30,16 @@ public class MovimentacaoService {
 
     private final MovimentacaoRepository movimentacaoRepository;
     private final ProdutoRepository produtoRepository;
+    private final AlertaService alertaService;
     private final ZoneId zona;
 
     public MovimentacaoService(MovimentacaoRepository movimentacaoRepository,
             ProdutoRepository produtoRepository,
+            AlertaService alertaService,
             @Value("${app.zona:America/Sao_Paulo}") String zona) {
         this.movimentacaoRepository = movimentacaoRepository;
         this.produtoRepository = produtoRepository;
+        this.alertaService = alertaService;
         this.zona = ZoneId.of(zona);
     }
 
@@ -75,7 +78,9 @@ public class MovimentacaoService {
         }
         Movimentacao mov = new Movimentacao(produto, tipo, quantidade, saldoAnterior, saldoPosterior,
                 custoUnitario, documento, observacao);
-        return movimentacaoRepository.save(mov);
+        mov = movimentacaoRepository.save(mov);
+        alertaService.sincronizar(produto);
+        return mov;
     }
 
     public PageResponse<MovimentacaoResponse> listar(Long produtoId, TipoMovimentacao tipo,
