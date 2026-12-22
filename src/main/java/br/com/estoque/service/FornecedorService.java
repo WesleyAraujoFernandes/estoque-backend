@@ -41,7 +41,8 @@ public class FornecedorService {
         if (cnpj != null && fornecedorRepository.existsByCnpj(cnpj)) {
             throw new ConflitoException("Já existe um fornecedor com o CNPJ " + cnpj);
         }
-        Fornecedor f = new Fornecedor(req.nome().trim(), cnpj, vazioParaNulo(req.email()), vazioParaNulo(req.telefone()));
+        Fornecedor f = new Fornecedor(req.nome().trim(), cnpj, vazioParaNulo(req.email()),
+                vazioParaNulo(req.telefone()), vazioParaNulo(req.nomeContato()));
         return FornecedorResponse.from(fornecedorRepository.save(f));
     }
 
@@ -52,7 +53,8 @@ public class FornecedorService {
         if (cnpj != null && fornecedorRepository.existsByCnpjAndIdNot(cnpj, id)) {
             throw new ConflitoException("Já existe um fornecedor com o CNPJ " + cnpj);
         }
-        f.atualizar(req.nome().trim(), cnpj, vazioParaNulo(req.email()), vazioParaNulo(req.telefone()));
+        f.atualizar(req.nome().trim(), cnpj, vazioParaNulo(req.email()), vazioParaNulo(req.telefone()),
+                vazioParaNulo(req.nomeContato()));
         return FornecedorResponse.from(f);
     }
 
