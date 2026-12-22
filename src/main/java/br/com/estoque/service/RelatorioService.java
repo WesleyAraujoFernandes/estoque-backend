@@ -150,7 +150,7 @@ public class RelatorioService {
                 SELECT pr.id, pr.sku, pr.nome, cat.nome AS categoria, pr.unidade,
                        sum(i.quantidade) AS quantidade,
                        sum(i.quantidade * i.preco_unitario) AS faturamento,
-                       sum(i.quantidade) * pr.preco_custo AS custo
+                       sum(i.quantidade * i.custo_unitario) AS custo
                 FROM comanda_item i
                 JOIN comanda c ON c.id = i.comanda_id
                 JOIN produto pr ON pr.id = i.produto_id
@@ -263,7 +263,7 @@ public class RelatorioService {
                 dinheiro(rs.getBigDecimal("valor")), rs.getString("usuario"), data(rs, "quando")));
 
         List<AjusteEstoque> ajustes = jdbc.query("""
-                SELECT m.id, pr.sku, pr.nome, m.saldo_anterior, m.saldo_posterior, pr.preco_custo,
+                SELECT m.id, pr.sku, pr.nome, m.saldo_anterior, m.saldo_posterior, m.custo_produto,
                        m.observacao, m.data_movimentacao
                 FROM movimentacao m
                 JOIN produto pr ON pr.id = m.produto_id
@@ -273,7 +273,7 @@ public class RelatorioService {
             int dif = rs.getInt("saldo_posterior") - rs.getInt("saldo_anterior");
             return new AjusteEstoque(rs.getLong("id"), rs.getString("sku"), rs.getString("nome"),
                     rs.getInt("saldo_anterior"), rs.getInt("saldo_posterior"), dif,
-                    dinheiro(rs.getBigDecimal("preco_custo").multiply(BigDecimal.valueOf(dif))),
+                    dinheiro(rs.getBigDecimal("custo_produto").multiply(BigDecimal.valueOf(dif))),
                     rs.getString("observacao"), data(rs, "data_movimentacao"));
         });
         BigDecimal perdas = soma(ajustes.stream().map(AjusteEstoque::valorCusto).filter(v -> v.signum() < 0).toList());

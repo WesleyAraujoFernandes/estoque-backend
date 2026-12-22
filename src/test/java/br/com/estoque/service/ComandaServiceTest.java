@@ -86,6 +86,17 @@ class ComandaServiceTest {
     }
 
     @Test
+    void fecharGravaOCustoDaEpocaEReajusteNaoAltera() {
+        cerveja.atualizarCusto(new BigDecimal("5.00")); // reajuste com a comanda aberta: vale o do fechamento
+        fecharComanda();
+        cerveja.atualizarCusto(new BigDecimal("9.00"));
+
+        ComandaItem item = comanda.itensAtivos().get(0);
+        assertThat(item.getProduto()).isSameAs(cerveja);
+        assertThat(item.getCustoUnitario()).isEqualByComparingTo("5.00");
+    }
+
+    @Test
     void naoFechaSemEstoqueEListaOsProdutos() {
         porcao.aplicarMovimentacao(TipoMovimentacao.AJUSTE, 0); // sem porções em estoque
         when(comandaRepository.findDetalhadaById(100L)).thenReturn(Optional.of(comanda));

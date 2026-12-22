@@ -36,6 +36,10 @@ public class Movimentacao {
     @Column(name = "custo_unitario", precision = 12, scale = 2, updatable = false)
     private BigDecimal custoUnitario;
 
+    /** Custo do produto na hora da movimentação (custoUnitario é só o informado na entrada). */
+    @Column(name = "custo_produto", nullable = false, precision = 12, scale = 2, updatable = false)
+    private BigDecimal custoProduto;
+
     @Column(length = 60, updatable = false)
     private String documento;
 
@@ -56,6 +60,7 @@ public class Movimentacao {
         this.saldoAnterior = saldoAnterior;
         this.saldoPosterior = saldoPosterior;
         this.custoUnitario = custoUnitario;
+        this.custoProduto = produto.getPrecoCusto();
         this.documento = documento;
         this.observacao = observacao;
     }
@@ -74,6 +79,7 @@ public class Movimentacao {
     public int getSaldoAnterior() { return saldoAnterior; }
     public int getSaldoPosterior() { return saldoPosterior; }
     public BigDecimal getCustoUnitario() { return custoUnitario; }
+    public BigDecimal getCustoProduto() { return custoProduto; }
     public String getDocumento() { return documento; }
     public String getObservacao() { return observacao; }
     public OffsetDateTime getDataMovimentacao() { return dataMovimentacao; }

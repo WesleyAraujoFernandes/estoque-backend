@@ -330,6 +330,14 @@ public class Comanda {
         comissaoValor = isTaxaServicoPaga() ? comissaoSobreItens() : BigDecimal.ZERO.setScale(2);
     }
 
+    /** Grava o custo atual dos produtos vendidos. Chamar na baixa do estoque, com os produtos já relidos. */
+    public void registrarCustos() {
+        if (status != StatusComanda.FECHADA) {
+            throw new IllegalStateException("O custo só é gravado depois do fechamento");
+        }
+        itensAtivos().forEach(ComandaItem::registrarCusto);
+    }
+
     /** O que o garçom deixou de receber porque o cliente não pagou a taxa de serviço. */
     public BigDecimal getComissaoNaoRecebida() {
         return comissaoPercentual == null || isTaxaServicoPaga() ? BigDecimal.ZERO.setScale(2) : comissaoSobreItens();
