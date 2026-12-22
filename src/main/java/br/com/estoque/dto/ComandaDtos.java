@@ -29,7 +29,11 @@ public final class ComandaDtos {
             String cliente,
 
             @Size(max = 500, message = "Observação deve ter no máximo 500 caracteres")
-            String observacao
+            String observacao,
+
+            /** Quem atende a mesa e recebe a comissão. */
+            @NotNull(message = "Garçom é obrigatório")
+            Long garcomId
     ) {
     }
 
@@ -164,6 +168,8 @@ public final class ComandaDtos {
             String mesa,
             String cliente,
             String observacao,
+            /** Null em venda de balcão e em comandas antigas. */
+            Ref garcom,
             StatusComanda status,
             /** Aberta: soma atual dos itens. Encerrada: valor gravado. */
             BigDecimal subtotal,
@@ -187,6 +193,7 @@ public final class ComandaDtos {
     ) {
         public static ComandaResponse from(Comanda c) {
             return new ComandaResponse(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), c.getObservacao(),
+                    c.getGarcom() == null ? null : new Ref(c.getGarcom().getId(), c.getGarcom().getNome()),
                     c.getStatus(), c.isAberta() ? c.calcularSubtotal() : c.getSubtotal(), c.getTaxaServico(),
                     c.getDesconto(), c.getTotal(), c.getTroco(), c.getPessoas(), c.getMotivoCancelamento(),
                     c.getAbertaEm(), nome(c.getAbertaPor()), c.getEncerradaEm(), nome(c.getEncerradaPor()),
@@ -203,6 +210,8 @@ public final class ComandaDtos {
             int numero,
             String mesa,
             String cliente,
+            /** Nome do garçom; null em venda de balcão e em comandas antigas. */
+            String garcom,
             StatusComanda status,
             /** Só nas abertas: quantidade de itens não cancelados. */
             Integer quantidadeItens,
@@ -216,15 +225,19 @@ public final class ComandaDtos {
         /** Para comandas abertas (com itens carregados). */
         public static ComandaResumo deAberta(Comanda c) {
             int qtd = c.itensAtivos().stream().mapToInt(ComandaItem::getQuantidade).sum();
-            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), c.getStatus(),
-                    qtd, c.calcularSubtotal(), null, c.getAbertaEm(), null, false);
+            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), nome(c.getGarcom()),
+                    c.getStatus(), qtd, c.calcularSubtotal(), null, c.getAbertaEm(), null, false);
         }
 
         /** Para comandas encerradas: usa os valores gravados, sem carregar itens. */
         public static ComandaResumo deEncerrada(Comanda c) {
-            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), c.getStatus(),
-                    null, c.getSubtotal(), c.getTotal(), c.getAbertaEm(), c.getEncerradaEm(), c.isEstornada());
+            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), nome(c.getGarcom()),
+                    c.getStatus(), null, c.getSubtotal(), c.getTotal(), c.getAbertaEm(), c.getEncerradaEm(), c.isEstornada());
         }
+    }
+
+    private static String nome(Garcom g) {
+        return g == null ? null : g.getNome();
     }
 
     private static String nome(Usuario u) {

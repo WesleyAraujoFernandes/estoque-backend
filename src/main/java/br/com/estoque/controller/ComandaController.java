@@ -4,6 +4,7 @@ import br.com.estoque.domain.StatusComanda;
 import br.com.estoque.domain.TipoComanda;
 import br.com.estoque.dto.ComandaDtos.*;
 import br.com.estoque.dto.PageResponse;
+import br.com.estoque.dto.Ref;
 import br.com.estoque.security.UsuarioLogado;
 import br.com.estoque.service.ComandaService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +38,12 @@ public class ComandaController {
 
     public ComandaController(ComandaService service) {
         this.service = service;
+    }
+
+    @GetMapping("/garcons")
+    @Operation(summary = "Garçons ativos (id e nome), para escolher quem atende a mesa")
+    public List<Ref> garcons() {
+        return service.listarGarcons();
     }
 
     @GetMapping("/abertas")
@@ -82,7 +89,7 @@ public class ComandaController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Altera número, mesa, cliente ou observação de uma comanda aberta")
+    @Operation(summary = "Altera número, mesa, cliente, garçom ou observação de uma comanda aberta")
     public ComandaResponse atualizar(@PathVariable Long id, @Valid @RequestBody ComandaRequest req) {
         return service.atualizar(id, req);
     }

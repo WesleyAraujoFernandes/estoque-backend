@@ -1,0 +1,26 @@
+meta {
+  name: Garçons ativos
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/comandas/garcons
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.length) {
+    bru.setVar("garcomId", res.body[0].id);
+  }
+}
+
+docs {
+  Id e nome de quem pode atender. Salva o primeiro em `garcomId`, obrigatório para abrir comanda;
+  é preciso ter ao menos um garçom ativo cadastrado.
+}

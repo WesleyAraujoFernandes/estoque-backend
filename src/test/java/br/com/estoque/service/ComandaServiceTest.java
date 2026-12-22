@@ -10,6 +10,7 @@ import br.com.estoque.dto.ComandaDtos.VendaBalcaoRequest;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RegraNegocioException;
 import br.com.estoque.repository.ComandaRepository;
+import br.com.estoque.repository.GarcomRepository;
 import br.com.estoque.repository.ProdutoRepository;
 import br.com.estoque.repository.UsuarioRepository;
 import jakarta.persistence.EntityManager;
@@ -40,22 +41,26 @@ class ComandaServiceTest {
     @Mock
     private UsuarioRepository usuarioRepository;
     @Mock
+    private GarcomRepository garcomRepository;
+    @Mock
     private MovimentacaoService movimentacaoService;
     @Mock
     private EntityManager entityManager;
 
     private ComandaService service;
+    private Garcom garcom;
     private Comanda comanda;
     private Produto cerveja;
     private Produto porcao;
 
     @BeforeEach
     void setUp() {
-        service = new ComandaService(comandaRepository, produtoRepository, usuarioRepository, movimentacaoService,
-                entityManager, "America/Sao_Paulo");
+        service = new ComandaService(comandaRepository, produtoRepository, usuarioRepository, garcomRepository,
+                movimentacaoService, entityManager, "America/Sao_Paulo");
+        garcom = garcom(7L, "Ana");
         cerveja = produto(1L, "Cerveja long neck", "12.00", 10);
         porcao = produto(2L, "Porção de fritas", "30.00", 3);
-        comanda = new Comanda(8, "12", null, null, null);
+        comanda = new Comanda(8, "12", null, null, garcom, null);
         ReflectionTestUtils.setField(comanda, "id", 100L);
         comanda.lancarItem(cerveja, 4, null, null);
         comanda.lancarItem(porcao, 1, null, null);
@@ -194,10 +199,49 @@ class ComandaServiceTest {
     void naoAbreNumeroQueJaEstaAberto() {
         when(comandaRepository.existsByNumeroAndStatus(8, StatusComanda.ABERTA)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.abrir(new ComandaRequest(8, null, null, null), 1L))
+        assertThatThrownBy(() -> service.abrir(new ComandaRequest(8, null, null, null, 7L), 1L))
                 .isInstanceOf(ConflitoException.class)
                 .hasMessageContaining("já está aberta");
         verify(comandaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void naoAbreComGarcomInativo() {
+        garcom.inativar();
+        when(garcomRepository.findById(7L)).thenReturn(Optional.of(garcom));
+
+        assertThatThrownBy(() -> service.abrir(new ComandaRequest(9, null, null, null, 7L), 1L))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining("inativo");
+        verify(comandaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void edicaoMantemGarcomInativadoDuranteOAtendimentoMasNaoAceitaOutroInativo() {
+        garcom.inativar();
+        Garcom outro = garcom(9L, "Bia");
+        outro.inativar();
+        when(comandaRepository.findDetalhadaById(100L)).thenReturn(Optional.of(comanda));
+        when(garcomRepository.findById(9L)).thenReturn(Optional.of(outro));
+
+        assertThat(service.atualizar(100L, new ComandaRequest(8, "3", null, null, 7L)).garcom().nome())
+                .isEqualTo("Ana");
+        assertThatThrownBy(() -> service.atualizar(100L, new ComandaRequest(8, "3", null, null, 9L)))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining("Bia");
+    }
+
+    @Test
+    void fecharGravaAComissaoDoGarcom() {
+        fecharComanda(); // sem taxa de serviço
+
+        assertThat(comanda.getComissaoPercentual()).isEqualByComparingTo("10");
+        assertThat(comanda.getComissaoValor()).isEqualByComparingTo("0");
+        assertThat(comanda.getComissaoNaoRecebida()).isEqualByComparingTo("10.20");
+    }
+
+    private static Garcom garcom(Long id, String nome) {
+        Garcom g = new Garcom(nome, Turno.NOITE);
+        ReflectionTestUtils.setField(g, "id", id);
+        return g;
     }
 
     private static Produto produto(Long id, String nome, String precoVenda, int saldo) {

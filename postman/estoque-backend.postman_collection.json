@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "estoque-requisicoes",
+    "name": "Estoque Backend API",
     "description": "Endpoints de `br.com.estoque.controller`. Selecione o ambiente \"Estoque - Local\" e rode **Autenticação › Login** primeiro: o token é salvo e usado por toda a coleção. As requisições de criação salvam o id retornado (categoriaId, produtoId, comandaId...).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -909,6 +909,39 @@
       "description": "Qualquer perfil. Cancelar comanda já fechada (estorno): só ADMIN e GERENTE.",
       "item": [
         {
+          "name": "Garçons ativos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/comandas/garcons",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "comandas",
+                "garcons"
+              ]
+            },
+            "description": "Id e nome de quem pode atender. Salva o primeiro em `garcomId`, obrigatório para abrir comanda."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 || pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.environment.set(\"garcomId\", json[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Comandas abertas",
           "request": {
             "method": "GET",
@@ -1033,7 +1066,7 @@
             "description": "409 se já houver uma comanda aberta com o mesmo número.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"numero\": 10,\n  \"mesa\": \"5\",\n  \"cliente\": \"João\",\n  \"observacao\": \"\"\n}",
+              "raw": "{\n  \"numero\": 10,\n  \"mesa\": \"5\",\n  \"cliente\": \"João\",\n  \"garcomId\": {{garcomId}},\n  \"observacao\": \"\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1079,7 +1112,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"numero\": 10,\n  \"mesa\": \"6\",\n  \"cliente\": \"João\",\n  \"observacao\": \"Mudou de mesa\"\n}",
+              "raw": "{\n  \"numero\": 10,\n  \"mesa\": \"6\",\n  \"cliente\": \"João\",\n  \"garcomId\": {{garcomId}},\n  \"observacao\": \"Mudou de mesa\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

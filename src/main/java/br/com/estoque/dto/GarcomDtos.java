@@ -6,6 +6,7 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -108,6 +109,55 @@ public final class GarcomDtos {
         public static DescontoResponse from(GarcomDesconto d) {
             return new DescontoResponse(d.getId(), d.getMotivo(), d.getDescricao(), d.getValor(), d.getData(),
                     d.getLancadoEm(), nome(d.getLancadoPor()), d.getCanceladoEm(), nome(d.getCanceladoPor()));
+        }
+    }
+
+    /** Comissão de uma comanda fechada. */
+    public record ComissaoResponse(
+            Long comandaId,
+            int numero,
+            /** Dia do turno em que a comanda foi aberta. */
+            LocalDate data,
+            Turno turno,
+            /** Valor dos itens, base da comissão. */
+            BigDecimal subtotal,
+            BigDecimal percentual,
+            /** Zero se o cliente não pagou a taxa de serviço. */
+            BigDecimal valor,
+            boolean taxaServicoPaga,
+            /** O que receberia se a taxa tivesse sido paga; zero se foi. */
+            BigDecimal naoRecebida
+    ) {
+        public static ComissaoResponse from(Comanda c) {
+            return new ComissaoResponse(c.getId(), c.getNumero(), c.getComissaoData(), c.getComissaoTurno(),
+                    c.getSubtotal(), c.getComissaoPercentual(), c.getComissaoValor(), c.isTaxaServicoPaga(),
+                    c.getComissaoNaoRecebida());
+        }
+    }
+
+    /** Acerto do mês: salário fixo + comissões - descontos. */
+    public record ExtratoResponse(
+            YearMonth mes,
+            /** O que valia no mês; zero se recebe só comissão. */
+            BigDecimal salarioFixo,
+            BigDecimal totalComissoes,
+            BigDecimal totalDescontos,
+            /** Negativo se os descontos passam do que há a receber. */
+            BigDecimal totalReceber,
+            /** Informativo: comissões zeradas porque a taxa de serviço não foi paga. */
+            BigDecimal totalNaoRecebido,
+            List<ComissaoResponse> comissoes,
+            List<DescontoResponse> descontos
+    ) {
+        public static ExtratoResponse of(YearMonth mes, BigDecimal fixo, List<ComissaoResponse> comissoes,
+                                         List<DescontoResponse> descontos) {
+            BigDecimal ganho = comissoes.stream().map(ComissaoResponse::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal descontado = descontos.stream().map(DescontoResponse::valor)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal perdido = comissoes.stream().map(ComissaoResponse::naoRecebida)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            return new ExtratoResponse(mes, fixo, ganho, descontado, fixo.add(ganho).subtract(descontado), perdido,
+                    comissoes, descontos);
         }
     }
 

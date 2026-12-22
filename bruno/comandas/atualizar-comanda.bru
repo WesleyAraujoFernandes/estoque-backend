@@ -1,7 +1,7 @@
 meta {
   name: Atualizar comanda
   type: http
-  seq: 4
+  seq: 5
 }
 
 put {
@@ -15,6 +15,7 @@ body:json {
     "numero": 9901,
     "mesa": "6",
     "cliente": "João",
+    "garcomId": {{garcomId}},
     "observacao": "Mudou de mesa"
   }
 }

@@ -2,6 +2,7 @@ package br.com.estoque.controller;
 
 import br.com.estoque.dto.GarcomDtos.DescontoRequest;
 import br.com.estoque.dto.GarcomDtos.DescontoResponse;
+import br.com.estoque.dto.GarcomDtos.ExtratoResponse;
 import br.com.estoque.dto.GarcomDtos.GarcomRequest;
 import br.com.estoque.dto.GarcomDtos.GarcomResponse;
 import br.com.estoque.dto.PageResponse;
@@ -13,12 +14,15 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.time.YearMonth;
 
 /** Só ADMIN e GERENTE, inclusive a leitura: mostra salário e descontos. */
 @RestController
@@ -66,6 +70,13 @@ public class GarcomController {
     @PatchMapping("/{id}/inativar")
     public GarcomResponse inativar(@PathVariable Long id) {
         return service.alterarStatus(id, false);
+    }
+
+    @GetMapping("/{id}/extrato")
+    @Operation(summary = "Acerto do mês (AAAA-MM; sem valor, o atual): salário fixo + comissões - descontos")
+    public ExtratoResponse extrato(@PathVariable Long id,
+                                   @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth mes) {
+        return service.extrato(id, mes);
     }
 
     @GetMapping("/{id}/descontos")

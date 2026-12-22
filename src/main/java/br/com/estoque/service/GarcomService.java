@@ -2,14 +2,18 @@ package br.com.estoque.service;
 
 import br.com.estoque.domain.Garcom;
 import br.com.estoque.domain.GarcomDesconto;
+import br.com.estoque.domain.StatusComanda;
 import br.com.estoque.domain.Usuario;
+import br.com.estoque.dto.GarcomDtos.ComissaoResponse;
 import br.com.estoque.dto.GarcomDtos.DescontoRequest;
 import br.com.estoque.dto.GarcomDtos.DescontoResponse;
+import br.com.estoque.dto.GarcomDtos.ExtratoResponse;
 import br.com.estoque.dto.GarcomDtos.GarcomRequest;
 import br.com.estoque.dto.GarcomDtos.GarcomResponse;
 import br.com.estoque.dto.PageResponse;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
 import br.com.estoque.exception.RegraNegocioException;
+import br.com.estoque.repository.ComandaRepository;
 import br.com.estoque.repository.GarcomDescontoRepository;
 import br.com.estoque.repository.GarcomRepository;
 import br.com.estoque.repository.UsuarioRepository;
@@ -21,6 +25,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 
 @Service
@@ -31,13 +36,16 @@ public class GarcomService {
 
     private final GarcomRepository garcomRepository;
     private final GarcomDescontoRepository descontoRepository;
+    private final ComandaRepository comandaRepository;
     private final UsuarioRepository usuarioRepository;
     private final ZoneId zona;
 
     public GarcomService(GarcomRepository garcomRepository, GarcomDescontoRepository descontoRepository,
-                         UsuarioRepository usuarioRepository, @Value("${app.zona:America/Sao_Paulo}") String zona) {
+                         ComandaRepository comandaRepository, UsuarioRepository usuarioRepository,
+                         @Value("${app.zona:America/Sao_Paulo}") String zona) {
         this.garcomRepository = garcomRepository;
         this.descontoRepository = descontoRepository;
+        this.comandaRepository = comandaRepository;
         this.usuarioRepository = usuarioRepository;
         this.zona = ZoneId.of(zona);
     }
@@ -108,10 +116,34 @@ public class GarcomService {
         return DescontoResponse.from(d);
     }
 
+    // ---------- Extrato ----------
+
+    /**
+     * Salário fixo vigente no mês + comissões das comandas fechadas - descontos não cancelados do mês.
+     * Uma comanda conta no mês do turno em que foi aberta; cancelada depois de fechada, deixa de contar.
+     *
+     * @param mes null: mês atual
+     */
+    public ExtratoResponse extrato(Long garcomId, YearMonth mes) {
+        Garcom g = obter(garcomId);
+        YearMonth atual = YearMonth.now(zona);
+        YearMonth m = mes == null ? atual : mes;
+        if (m.isAfter(atual)) {
+            throw new RegraNegocioException("O extrato não pode ser de um mês futuro");
+        }
+        var comissoes = comandaRepository.findByGarcomIdAndStatusAndComissaoDataBetweenOrderByComissaoDataAscIdAsc(
+                garcomId, StatusComanda.FECHADA, m.atDay(1), m.atEndOfMonth()).stream()
+                .map(ComissaoResponse::from).toList();
+        var descontos = descontoRepository.findByGarcomIdAndCanceladoEmIsNullAndDataBetweenOrderByDataAscIdAsc(
+                garcomId, m.atDay(1), m.atEndOfMonth()).stream()
+                .map(DescontoResponse::from).toList();
+        return ExtratoResponse.of(m, g.salarioEm(m), comissoes, descontos);
+    }
+
     // ---------- Apoio ----------
 
     private void aplicar(Garcom g, GarcomRequest req) {
-        g.atualizarDados(req.nome().trim(), req.turnoPreferencial(), req.salarioFixo());
+        g.atualizarDados(req.nome().trim(), req.turnoPreferencial(), req.salarioFixo(), YearMonth.now(zona));
         g.definirDiasEComissoes(req.diasTrabalho(), req.comissaoPadrao(), req.comissoesPorTurno(),
                 req.comissoesPorDia());
     }
