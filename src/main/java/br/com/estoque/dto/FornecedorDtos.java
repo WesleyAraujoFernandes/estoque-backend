@@ -26,15 +26,19 @@ public final class FornecedorDtos {
             String email,
 
             @Size(max = 20, message = "Telefone deve ter no máximo 20 caracteres")
-            String telefone
+            String telefone,
+
+            /** Pessoa com quem falar no fornecedor. */
+            @Size(max = 100, message = "Nome do contato deve ter no máximo 100 caracteres")
+            String nomeContato
     ) {
     }
 
     public record FornecedorResponse(Long id, String nome, String cnpj, String email, String telefone,
-                                     boolean ativo, OffsetDateTime criadoEm) {
+                                     String nomeContato, boolean ativo, OffsetDateTime criadoEm) {
         public static FornecedorResponse from(Fornecedor f) {
             return new FornecedorResponse(f.getId(), f.getNome(), f.getCnpj(), f.getEmail(),
-                    f.getTelefone(), f.isAtivo(), f.getCriadoEm());
+                    f.getTelefone(), f.getNomeContato(), f.isAtivo(), f.getCriadoEm());
         }
     }
 }

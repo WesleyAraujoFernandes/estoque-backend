@@ -63,7 +63,7 @@ const periodo = [
 ];
 
 const categoriaBody = { nome: 'Bebidas', descricao: 'Refrigerantes, sucos e águas' };
-const fornecedorBody = { nome: 'Distribuidora Exemplo Ltda', cnpj: '12345678000190', email: 'contato@exemplo.com', telefone: '(11) 99999-0000' };
+const fornecedorBody = { nome: 'Distribuidora Exemplo Ltda', cnpj: '12345678000190', email: 'contato@exemplo.com', telefone: '(11) 99999-0000', nomeContato: 'Maria Souza' };
 const produtoBody = {
   sku: 'REFRI-LATA-350', nome: 'Refrigerante lata 350ml', descricao: 'Lata 350ml', unidade: 'UN',
   precoCusto: 3.5, precoVenda: 7.0, estoqueMinimo: 10, estoqueIdeal: 48,

@@ -24,6 +24,10 @@ public class Fornecedor {
     @Column(length = 20)
     private String telefone;
 
+    /** Pessoa com quem falar no fornecedor. */
+    @Column(name = "nome_contato", length = 100)
+    private String nomeContato;
+
     @Column(nullable = false)
     private boolean ativo = true;
 
@@ -33,8 +37,8 @@ public class Fornecedor {
     protected Fornecedor() {
     }
 
-    public Fornecedor(String nome, String cnpj, String email, String telefone) {
-        atualizar(nome, cnpj, email, telefone);
+    public Fornecedor(String nome, String cnpj, String email, String telefone, String nomeContato) {
+        atualizar(nome, cnpj, email, telefone, nomeContato);
     }
 
     @PrePersist
@@ -42,11 +46,12 @@ public class Fornecedor {
         criadoEm = OffsetDateTime.now();
     }
 
-    public void atualizar(String nome, String cnpj, String email, String telefone) {
+    public void atualizar(String nome, String cnpj, String email, String telefone, String nomeContato) {
         this.nome = nome;
         this.cnpj = cnpj;
         this.email = email;
         this.telefone = telefone;
+        this.nomeContato = nomeContato;
     }
 
     public void inativar() { this.ativo = false; }
@@ -57,6 +62,7 @@ public class Fornecedor {
     public String getCnpj() { return cnpj; }
     public String getEmail() { return email; }
     public String getTelefone() { return telefone; }
+    public String getNomeContato() { return nomeContato; }
     public boolean isAtivo() { return ativo; }
     public OffsetDateTime getCriadoEm() { return criadoEm; }
 }
