@@ -1,0 +1,30 @@
+meta {
+  name: Movimentações agrupadas
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/movimentacoes/agrupadas
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~produtoId: {{produtoId}}
+  ~tipo: ENTRADA
+  ~dataInicio: {{dataInicio}}
+  ~dataFim: {{dataFim}}
+  ~page: 0
+  ~size: 20
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Somadas por dia, produto e tipo, dos dias mais recentes para os mais antigos.
+
+  `tipo`: ENTRADA, SAIDA ou AJUSTE.
+}

@@ -5,6 +5,8 @@ import br.com.estoque.domain.TipoMovimentacao;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 public final class MovimentacaoDtos {
@@ -37,6 +39,24 @@ public final class MovimentacaoDtos {
 
             @Size(max = 500, message = "Observação deve ter no máximo 500 caracteres")
             String observacao
+    ) {
+    }
+
+    /** Movimentações do mesmo dia, produto e tipo somadas numa linha. */
+    public record MovimentacaoAgrupadaResponse(
+            LocalDate data,
+            Long produtoId,
+            String produtoSku,
+            String produtoNome,
+            TipoMovimentacao tipo,
+            /** Quantas movimentações foram somadas. */
+            long movimentacoes,
+            /** Mudança total no saldo: positiva em entradas, negativa em saídas, líquida em ajustes. */
+            long variacao,
+            Instant primeira,
+            Instant ultima,
+            /** Preenchida só quando o grupo tem uma movimentação; nos demais, saldo e documento variam. */
+            MovimentacaoResponse unica
     ) {
     }
 

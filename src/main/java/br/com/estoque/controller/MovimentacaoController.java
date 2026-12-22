@@ -1,6 +1,7 @@
 package br.com.estoque.controller;
 
 import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoAgrupadaResponse;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
 import br.com.estoque.dto.PageResponse;
@@ -42,6 +43,17 @@ public class MovimentacaoController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
             @PageableDefault(size = 20, sort = "dataMovimentacao", direction = Sort.Direction.DESC) Pageable pageable) {
         return service.listar(produtoId, tipo, dataInicio, dataFim, pageable);
+    }
+
+    @GetMapping("/agrupadas")
+    @Operation(summary = "Movimentações somadas por dia, produto e tipo, dos dias mais recentes para os mais antigos")
+    public PageResponse<MovimentacaoAgrupadaResponse> agrupadas(
+            @RequestParam(required = false) Long produtoId,
+            @RequestParam(required = false) TipoMovimentacao tipo,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return service.listarAgrupadas(produtoId, tipo, dataInicio, dataFim, pageable);
     }
 
     @GetMapping("/{id}")
