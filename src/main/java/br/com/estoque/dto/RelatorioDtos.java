@@ -70,7 +70,8 @@ public final class RelatorioDtos {
 
     /**
      * Faturamento = quantidade × preço cobrado em cada lançamento (sem taxa e desconto).
-     * Custo estimado = quantidade × preço de custo ATUAL do produto.
+     * Custo estimado = quantidade × preço de custo do produto no fechamento de cada venda
+     * (nas vendas anteriores à V14, o custo que valia na migração).
      */
     public record ProdutoVendido(
             Long produtoId,
@@ -171,7 +172,7 @@ public final class RelatorioDtos {
             int saldoAnterior,
             int saldoPosterior,
             int diferenca,
-            /** diferença × preço de custo atual. */
+            /** diferença × preço de custo do produto na hora do ajuste. */
             BigDecimal valorCusto,
             String observacao,
             OffsetDateTime data

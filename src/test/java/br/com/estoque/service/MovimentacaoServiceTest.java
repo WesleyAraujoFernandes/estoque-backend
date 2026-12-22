@@ -107,6 +107,19 @@ class MovimentacaoServiceTest {
     }
 
     @Test
+    void movimentacaoGuardaOCustoDaEpoca() {
+        produto.atualizarCusto(new BigDecimal("4.00"));
+        when(movimentacaoRepository.save(any(Movimentacao.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        Movimentacao ajuste = service.registrar(produto, TipoMovimentacao.AJUSTE, 8, null, null, "Contagem");
+        Movimentacao entrada = service.registrar(produto, TipoMovimentacao.ENTRADA, 5, new BigDecimal("6.00"), null, null);
+
+        assertThat(ajuste.getCustoProduto()).isEqualByComparingTo("4.00");
+        assertThat(ajuste.getCustoUnitario()).isNull();
+        assertThat(entrada.getCustoProduto()).isEqualByComparingTo("6.00");
+    }
+
+    @Test
     void ajusteExigeObservacao() {
         when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(produto));
 

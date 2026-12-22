@@ -195,7 +195,7 @@ public class ComandaService {
 
     /**
      * Baixa o estoque da comanda já fechada: confere todos os produtos (travados) e registra uma
-     * SAIDA por produto. Se faltar estoque de algum, lança exceção listando todos e nada é gravado.
+     * SAIDA por produto, gravando nos itens o custo do momento. Se faltar estoque de algum, lança exceção listando todos e nada é gravado.
      */
     private void baixarEstoque(Comanda c) {
         Map<Long, Integer> quantidades = c.quantidadesPorProduto();
@@ -216,6 +216,7 @@ public class ComandaService {
                     + ". Estoque insuficiente ou produto inativo: " + String.join("; ", problemas)
                     + ". Registre a entrada ou ajuste o estoque e tente de novo.");
         }
+        c.registrarCustos();
         String observacao = (c.getTipo() == TipoComanda.BALCAO ? "Venda no balcão nº " : "Venda na comanda ")
                 + c.getNumero() + " (id " + c.getId() + ")";
         for (Produto p : produtos) {

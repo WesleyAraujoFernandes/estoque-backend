@@ -34,6 +34,10 @@ public class ComandaItem {
     @Column(name = "preco_unitario", nullable = false, precision = 12, scale = 2, updatable = false)
     private BigDecimal precoUnitario;
 
+    /** Custo do produto no fechamento, quando o estoque é baixado; null antes disso. */
+    @Column(name = "custo_unitario", precision = 12, scale = 2)
+    private BigDecimal custoUnitario;
+
     /** Observações de cada lançamento somado ficam juntas, separadas por "; ". */
     @Column(length = 200)
     private String observacao;
@@ -99,6 +103,10 @@ public class ComandaItem {
         this.quantidade = novaQuantidade;
     }
 
+    void registrarCusto() {
+        this.custoUnitario = produto.getPrecoCusto();
+    }
+
     void cancelar(Usuario usuario) {
         this.cancelado = true;
         this.canceladoEm = OffsetDateTime.now();
@@ -114,6 +122,7 @@ public class ComandaItem {
     public Produto getProduto() { return produto; }
     public int getQuantidade() { return quantidade; }
     public BigDecimal getPrecoUnitario() { return precoUnitario; }
+    public BigDecimal getCustoUnitario() { return custoUnitario; }
     public String getObservacao() { return observacao; }
     public OffsetDateTime getLancadoEm() { return lancadoEm; }
     public Usuario getLancadoPor() { return lancadoPor; }

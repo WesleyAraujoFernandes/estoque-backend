@@ -38,7 +38,7 @@ public class RelatorioController {
     }
 
     @GetMapping("/produtos-vendidos")
-    @Operation(summary = "Ranking de produtos vendidos no período, com custo e margem estimados")
+    @Operation(summary = "Ranking de produtos vendidos no período, com custo e margem da época de cada venda")
     public ProdutosVendidosResponse produtosVendidos(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {
