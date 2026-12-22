@@ -6,10 +6,12 @@ import br.com.estoque.domain.Usuario;
 import br.com.estoque.dto.ComandaDtos.*;
 import br.com.estoque.dto.ComandaDtos.VendaBalcaoRequest;
 import br.com.estoque.dto.PageResponse;
+import br.com.estoque.dto.Ref;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
 import br.com.estoque.exception.RegraNegocioException;
 import br.com.estoque.repository.ComandaRepository;
+import br.com.estoque.repository.GarcomRepository;
 import br.com.estoque.repository.ProdutoRepository;
 import br.com.estoque.repository.UsuarioRepository;
 import jakarta.persistence.EntityManager;
@@ -35,19 +37,29 @@ public class ComandaService {
     private final ComandaRepository comandaRepository;
     private final ProdutoRepository produtoRepository;
     private final UsuarioRepository usuarioRepository;
+    private final GarcomRepository garcomRepository;
     private final MovimentacaoService movimentacaoService;
     private final EntityManager entityManager;
     private final ZoneId zona;
 
     public ComandaService(ComandaRepository comandaRepository, ProdutoRepository produtoRepository,
-            UsuarioRepository usuarioRepository, MovimentacaoService movimentacaoService,
+            UsuarioRepository usuarioRepository, GarcomRepository garcomRepository,
+            MovimentacaoService movimentacaoService,
             EntityManager entityManager, @Value("${app.zona:America/Sao_Paulo}") String zona) {
         this.comandaRepository = comandaRepository;
         this.produtoRepository = produtoRepository;
         this.usuarioRepository = usuarioRepository;
+        this.garcomRepository = garcomRepository;
         this.movimentacaoService = movimentacaoService;
         this.entityManager = entityManager;
         this.zona = ZoneId.of(zona);
+    }
+
+    /** Garçons ativos, só id e nome: quem atende não vê salário nem comissão dos outros. */
+    public List<Ref> listarGarcons() {
+        return garcomRepository.findByAtivoTrueOrderByNomeAsc().stream()
+                .map(g -> new Ref(g.getId(), g.getNome()))
+                .toList();
     }
 
     public List<ComandaResumo> listarAbertas() {
@@ -97,7 +109,7 @@ public class ComandaService {
             throw new ConflitoException("A comanda " + req.numero() + " já está aberta");
         }
         Comanda c = new Comanda(req.numero(), vazioParaNulo(req.mesa()), vazioParaNulo(req.cliente()),
-                vazioParaNulo(req.observacao()), usuario(usuarioId));
+                vazioParaNulo(req.observacao()), garcomAtivo(req.garcomId()), usuario(usuarioId));
         return ComandaResponse.from(comandaRepository.saveAndFlush(c));
     }
 
@@ -107,8 +119,11 @@ public class ComandaService {
         if (c.isAberta() && comandaRepository.existsByNumeroAndStatusAndIdNot(req.numero(), StatusComanda.ABERTA, id)) {
             throw new ConflitoException("A comanda " + req.numero() + " já está aberta");
         }
+        // Garçom inativado durante o atendimento continua na comanda; só não pode ser escolhido de novo.
+        Garcom garcom = c.getGarcom() != null && req.garcomId().equals(c.getGarcom().getId())
+                ? c.getGarcom() : garcomAtivo(req.garcomId());
         c.atualizarIdentificacao(req.numero(), vazioParaNulo(req.mesa()), vazioParaNulo(req.cliente()),
-                vazioParaNulo(req.observacao()));
+                vazioParaNulo(req.observacao()), garcom);
         comandaRepository.flush();
         return ComandaResponse.from(c);
     }
@@ -149,6 +164,7 @@ public class ComandaService {
         List<Comanda.Pagamento> pagamentos = req.pagamentos() == null ? List.of()
                 : req.pagamentos().stream().map(p -> new Comanda.Pagamento(p.forma(), p.valor())).toList();
         c.fechar(req.taxaServico(), req.desconto(), req.pessoas(), pagamentos, usuario(usuarioId));
+        c.registrarComissao(zona);
         baixarEstoque(c);
         comandaRepository.flush();
         return ComandaResponse.from(c);
@@ -267,6 +283,15 @@ public class ComandaService {
     private Comanda obter(Long id) {
         return comandaRepository.findDetalhadaById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Comanda", id));
+    }
+
+    private Garcom garcomAtivo(Long id) {
+        Garcom g = garcomRepository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Garçom", id));
+        if (!g.isAtivo()) {
+            throw new RegraNegocioException("Garçom " + g.getNome() + " está inativo");
+        }
+        return g;
     }
 
     private Usuario usuario(Long id) {

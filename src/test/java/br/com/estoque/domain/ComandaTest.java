@@ -20,7 +20,7 @@ class ComandaTest {
 
     @BeforeEach
     void setUp() {
-        comanda = new Comanda(27, "5", "Maria", null, null);
+        comanda = new Comanda(27, "5", "Maria", null, null, null);
         refrigerante = produto(1L, "Refrigerante lata", "6.50");
         pao = produto(2L, "Pão francês", "0.80");
     }

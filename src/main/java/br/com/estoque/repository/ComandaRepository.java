@@ -2,23 +2,35 @@ package br.com.estoque.repository;
 
 import br.com.estoque.domain.Comanda;
 import br.com.estoque.domain.StatusComanda;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public interface ComandaRepository extends JpaRepository<Comanda, Long>, JpaSpecificationExecutor<Comanda> {
 
     /** Comanda com itens e produtos (tela de atendimento). */
-    @EntityGraph(attributePaths = {"itens", "itens.produto"})
+    @EntityGraph(attributePaths = {"itens", "itens.produto", "garcom"})
     Optional<Comanda> findDetalhadaById(Long id);
 
     /** Abertas com os itens, para mostrar subtotal e quantidade no painel. */
-    @EntityGraph(attributePaths = {"itens"})
+    @EntityGraph(attributePaths = {"itens", "garcom"})
     List<Comanda> findByStatusOrderByNumeroAsc(StatusComanda status);
+
+    @Override
+    @EntityGraph(attributePaths = {"garcom"})
+    Page<Comanda> findAll(Specification<Comanda> spec, Pageable pageable);
+
+    /** Para o extrato do garçom: comandas com comissão calculada entre os dias (inclusive). */
+    List<Comanda> findByGarcomIdAndStatusAndComissaoDataBetweenOrderByComissaoDataAscIdAsc(
+            Long garcomId, StatusComanda status, LocalDate inicio, LocalDate fim);
 
     boolean existsByNumeroAndStatus(int numero, StatusComanda status);
 

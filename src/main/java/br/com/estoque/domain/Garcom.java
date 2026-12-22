@@ -5,7 +5,9 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.util.*;
 
 /**
@@ -35,6 +37,13 @@ public class Garcom {
     /** Mensal, além da comissão; null se recebe só comissão. */
     @Column(name = "salario_fixo", precision = 12, scale = 2)
     private BigDecimal salarioFixo;
+
+    /** Salário vigente a partir de cada mês (dia 1º), para reajustes não mudarem extratos passados. */
+    @ElementCollection
+    @CollectionTable(name = "garcom_salario", joinColumns = @JoinColumn(name = "garcom_id"))
+    @MapKeyColumn(name = "mes")
+    @Column(name = "valor", nullable = false, precision = 12, scale = 2)
+    private Map<LocalDate, BigDecimal> salariosPorMes = new HashMap<>();
 
     @ElementCollection
     @CollectionTable(name = "garcom_dia_trabalho", joinColumns = @JoinColumn(name = "garcom_id"))
@@ -80,10 +89,24 @@ public class Garcom {
         criadoEm = OffsetDateTime.now();
     }
 
-    public void atualizarDados(String nome, Turno turnoPreferencial, BigDecimal salarioFixo) {
+    /** @param mes mês atual: o salário vale a partir dele; os meses anteriores não mudam */
+    public void atualizarDados(String nome, Turno turnoPreferencial, BigDecimal salarioFixo, YearMonth mes) {
         this.nome = nome;
         this.turnoPreferencial = turnoPreferencial;
         this.salarioFixo = salarioFixo;
+        BigDecimal valor = salarioFixo == null ? BigDecimal.ZERO : salarioFixo;
+        if (salariosPorMes.isEmpty() || salarioEm(mes).compareTo(valor) != 0) {
+            salariosPorMes.put(mes.atDay(1), valor);
+        }
+    }
+
+    /** Salário que valia no mês; zero se recebia só comissão ou ainda não estava cadastrado. */
+    public BigDecimal salarioEm(YearMonth mes) {
+        return salariosPorMes.entrySet().stream()
+                .filter(e -> !e.getKey().isAfter(mes.atDay(1)))
+                .max(Map.Entry.comparingByKey())
+                .map(Map.Entry::getValue)
+                .orElse(BigDecimal.ZERO);
     }
 
     /**
@@ -109,6 +132,19 @@ public class Garcom {
         }
         comissoesPorDia.clear();
         comissoesPorDia.putAll(doDia);
+    }
+
+    /** Porcentagem do turno e do dia: a maior das duas; sem nenhuma própria, a padrão. */
+    public BigDecimal comissaoEm(TurnoTrabalho t) {
+        BigDecimal doTurno = comissoesPorTurno.get(t.turno());
+        BigDecimal doDia = comissoesPorDia.get(t.dia());
+        if (doTurno == null && doDia == null) {
+            return comissaoPadrao;
+        }
+        if (doTurno == null) {
+            return doDia;
+        }
+        return doDia == null ? doTurno : doTurno.max(doDia);
     }
 
     public void inativar() { this.ativo = false; }

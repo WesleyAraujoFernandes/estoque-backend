@@ -6,7 +6,9 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.*;
 
 /**
@@ -85,6 +87,25 @@ public class Comanda {
     @JoinColumn(name = "cancelada_por_id")
     private Usuario canceladaPor;
 
+    /** Quem atende a mesa. Null em venda de balcão e em comandas anteriores ao cadastro de garçons. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "garcom_id")
+    private Garcom garcom;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "comissao_turno", length = 10)
+    private Turno comissaoTurno;
+
+    @Column(name = "comissao_data")
+    private LocalDate comissaoData;
+
+    @Column(name = "comissao_percentual", precision = 5, scale = 2)
+    private BigDecimal comissaoPercentual;
+
+    /** Zero se o cliente não pagou a taxa de serviço. */
+    @Column(name = "comissao_valor", precision = 12, scale = 2)
+    private BigDecimal comissaoValor;
+
     /** Evita que dois atendentes fechem ou alterem a mesma comanda ao mesmo tempo. */
     @Version
     private Long versao;
@@ -100,11 +121,13 @@ public class Comanda {
     protected Comanda() {
     }
 
-    public Comanda(int numero, String mesa, String cliente, String observacao, Usuario abertaPor) {
+    public Comanda(int numero, String mesa, String cliente, String observacao, Garcom garcom,
+                   Usuario abertaPor) {
         this.numero = numero;
         this.mesa = mesa;
         this.cliente = cliente;
         this.observacao = observacao;
+        this.garcom = garcom;
         this.abertaPor = abertaPor;
         this.abertaEm = OffsetDateTime.now();
     }
@@ -114,7 +137,7 @@ public class Comanda {
      * O número vem de uma sequência própria (Balcão 1, 2, 3...).
      */
     public static Comanda vendaBalcao(int numero, String cliente, Usuario vendedor) {
-        Comanda c = new Comanda(numero, null, cliente, null, vendedor);
+        Comanda c = new Comanda(numero, null, cliente, null, null, vendedor);
         c.tipo = TipoComanda.BALCAO;
         return c;
     }
@@ -129,12 +152,14 @@ public class Comanda {
         return (tipo == TipoComanda.BALCAO ? "venda de balcão " : "comanda ") + numero;
     }
 
-    public void atualizarIdentificacao(int numero, String mesa, String cliente, String observacao) {
+    public void atualizarIdentificacao(int numero, String mesa, String cliente, String observacao,
+                                       Garcom garcom) {
         exigirAberta();
         this.numero = numero;
         this.mesa = mesa;
         this.cliente = cliente;
         this.observacao = observacao;
+        this.garcom = garcom;
     }
 
     /**
@@ -287,6 +312,38 @@ public class Comanda {
     }
 
     /**
+     * Grava a comissão do garçom, se houver, com as porcentagens vigentes agora. Vale o turno em que a
+     * comanda foi aberta, sobre o subtotal dos itens (o desconto dado ao cliente não reduz a comissão).
+     * Chamar depois de fechar.
+     */
+    public void registrarComissao(ZoneId zona) {
+        if (status != StatusComanda.FECHADA) {
+            throw new IllegalStateException("A comissão só é calculada depois do fechamento");
+        }
+        if (garcom == null) {
+            return;
+        }
+        TurnoTrabalho t = TurnoTrabalho.em(abertaEm, zona);
+        comissaoTurno = t.turno();
+        comissaoData = t.data();
+        comissaoPercentual = garcom.comissaoEm(t);
+        comissaoValor = isTaxaServicoPaga() ? comissaoSobreItens() : BigDecimal.ZERO.setScale(2);
+    }
+
+    /** O que o garçom deixou de receber porque o cliente não pagou a taxa de serviço. */
+    public BigDecimal getComissaoNaoRecebida() {
+        return comissaoPercentual == null || isTaxaServicoPaga() ? BigDecimal.ZERO.setScale(2) : comissaoSobreItens();
+    }
+
+    public boolean isTaxaServicoPaga() {
+        return taxaServico != null && taxaServico.signum() > 0;
+    }
+
+    private BigDecimal comissaoSobreItens() {
+        return subtotal.multiply(comissaoPercentual).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+    }
+
+    /**
      * Cancela a comanda.
      * <ul>
      *   <li>Aberta: descarta sem cobrança; o estoque nunca foi baixado.</li>
@@ -356,6 +413,11 @@ public class Comanda {
     public Usuario getEncerradaPor() { return encerradaPor; }
     public OffsetDateTime getCanceladaEm() { return canceladaEm; }
     public Usuario getCanceladaPor() { return canceladaPor; }
+    public Garcom getGarcom() { return garcom; }
+    public Turno getComissaoTurno() { return comissaoTurno; }
+    public LocalDate getComissaoData() { return comissaoData; }
+    public BigDecimal getComissaoPercentual() { return comissaoPercentual; }
+    public BigDecimal getComissaoValor() { return comissaoValor; }
     public Long getVersao() { return versao; }
     public List<ComandaItem> getItens() { return Collections.unmodifiableList(itens); }
     public List<ComandaPagamento> getPagamentos() { return Collections.unmodifiableList(pagamentos); }

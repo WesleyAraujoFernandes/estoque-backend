@@ -165,6 +165,10 @@ const items = [
     }),
   ]),
   folder('Comandas', 'Qualquer perfil. Cancelar comanda já fechada (estorno): só ADMIN e GERENTE.', [
+    req('Garçons ativos', 'GET', 'api/comandas/garcons', {
+      test: saveId('garcomId', 'json[0].id'),
+      description: 'Id e nome de quem pode atender. Salva o primeiro em `garcomId`, obrigatório para abrir comanda.',
+    }),
     req('Comandas abertas', 'GET', 'api/comandas/abertas'),
     req('Histórico (fechadas e canceladas)', 'GET', 'api/comandas', {
       query: [
@@ -178,12 +182,12 @@ const items = [
     }),
     req('Buscar comanda', 'GET', 'api/comandas/{{comandaId}}'),
     req('Abrir comanda', 'POST', 'api/comandas', {
-      body: { numero: 10, mesa: '5', cliente: 'João', observacao: '' },
+      body: { numero: 10, mesa: '5', cliente: 'João', garcomId: '{{garcomId}}', observacao: '' },
       test: saveId('comandaId'),
       description: '409 se já houver uma comanda aberta com o mesmo número.',
     }),
     req('Atualizar comanda', 'PUT', 'api/comandas/{{comandaId}}', {
-      body: { numero: 10, mesa: '6', cliente: 'João', observacao: 'Mudou de mesa' },
+      body: { numero: 10, mesa: '6', cliente: 'João', garcomId: '{{garcomId}}', observacao: 'Mudou de mesa' },
     }),
     req('Lançar item', 'POST', 'api/comandas/{{comandaId}}/itens', {
       body: { produtoId: '{{produtoId}}', quantidade: 2, observacao: 'Gelado' },
@@ -281,6 +285,7 @@ const env = {
     ['movimentacaoId', '1'],
     ['comandaId', '1'],
     ['itemId', '1'],
+    ['garcomId', '1'],
     ['usuarioId', '1'],
     ['dataInicio', iso(inicioMes)],
     ['dataFim', iso(hoje)],

@@ -4,6 +4,7 @@ import br.com.estoque.config.CorsConfig;
 import br.com.estoque.controller.AlertaController;
 import br.com.estoque.controller.AuthController;
 import br.com.estoque.controller.CategoriaController;
+import br.com.estoque.controller.ComandaController;
 import br.com.estoque.controller.DashboardController;
 import br.com.estoque.controller.FornecedorController;
 import br.com.estoque.controller.GarcomController;
@@ -18,6 +19,7 @@ import br.com.estoque.dto.PageResponse;
 import br.com.estoque.repository.UsuarioRepository;
 import br.com.estoque.service.AlertaService;
 import br.com.estoque.service.CategoriaService;
+import br.com.estoque.service.ComandaService;
 import br.com.estoque.service.FornecedorService;
 import br.com.estoque.service.GarcomService;
 import br.com.estoque.service.MovimentacaoService;
@@ -52,7 +54,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Testa a cadeia de segurança de verdade (filtros, JWT assinado e @PreAuthorize),
  * com os serviços simulados. Não precisa de banco.
  */
-@WebMvcTest(controllers = {AlertaController.class, AuthController.class, CategoriaController.class, DashboardController.class,
+@WebMvcTest(controllers = {AlertaController.class, AuthController.class, CategoriaController.class, ComandaController.class,
+        DashboardController.class,
         FornecedorController.class, GarcomController.class, MovimentacaoController.class, ProdutoController.class, RelatorioController.class,
         UsuarioController.class})
 @Import({SecurityConfig.class, CorsConfig.class, JwtService.class, UsuarioDetailsService.class,
@@ -80,6 +83,8 @@ class SegurancaWebMvcTest {
     private AlertaService alertaService;
     @MockitoBean
     private CategoriaService categoriaService;
+    @MockitoBean
+    private ComandaService comandaService;
     @MockitoBean
     private FornecedorService fornecedorService;
     @MockitoBean
@@ -206,12 +211,22 @@ class SegurancaWebMvcTest {
 
     @Test
     void operadorNaoAcessaGarcons() throws Exception {
-        for (String url : List.of("/api/garcons", "/api/garcons/1", "/api/garcons/1/descontos")) {
+        for (String url : List.of("/api/garcons", "/api/garcons/1", "/api/garcons/1/descontos",
+                "/api/garcons/1/extrato?mes=2026-12")) {
             mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(operador)))
                     .andExpect(status().isForbidden());
             mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(gerente)))
                     .andExpect(status().isOk());
         }
+    }
+
+    @Test
+    void operadorEscolheOGarcomDaComanda() throws Exception {
+        mvc.perform(get("/api/comandas/garcons").header(HttpHeaders.AUTHORIZATION, bearer(operador)))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/comandas").header(HttpHeaders.AUTHORIZATION, bearer(operador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"numero\":1}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
