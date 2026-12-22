@@ -28,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -76,6 +77,23 @@ class AlertaServiceTest {
         p.aplicarMovimentacao(TipoMovimentacao.AJUSTE, 2);
         service.sincronizar(p);
         verify(marcacaoRepository).limpar(9L);
+    }
+
+    @Test
+    void conferenciaInicialTravaOsProdutosAntesDeLerOsAlertas() {
+        Produto semAlerta = produto(1L, 5);
+        Produto reposto = produto(2L, 30);
+        Alerta aberto = alerta(9L, reposto, ImportanciaAlerta.MEDIA);
+        when(produtoRepository.findAllParaAtualizacao()).thenReturn(List.of(semAlerta, reposto));
+        when(alertaRepository.findAll()).thenReturn(List.of(aberto));
+
+        service.sincronizarTodos();
+
+        var ordem = inOrder(produtoRepository, alertaRepository);
+        ordem.verify(produtoRepository).findAllParaAtualizacao();
+        ordem.verify(alertaRepository).findAll();
+        verify(alertaRepository).save(any());
+        assertThat(aberto.isAberto()).isFalse();
     }
 
     @Test

@@ -59,7 +59,7 @@ public class AlertaService {
 
     /**
      * Abre, atualiza ou encerra o alerta do produto. Chamar na mesma transação em que mudam o saldo, o estoque
-     * mínimo ou o status do produto.
+     * mínimo ou o status do produto, com o produto travado (findByIdParaAtualizacao).
      */
     @Transactional
     public void sincronizar(Produto produto) {
@@ -69,10 +69,12 @@ public class AlertaService {
     /** Confere todos os produtos (na subida da API: produtos anteriores aos alertas ou alterados direto no banco). */
     @Transactional
     public void sincronizarTodos() {
+        // Trava antes de ler os alertas: a API já atende requisições enquanto isto roda.
+        List<Produto> produtos = produtoRepository.findAllParaAtualizacao();
         Map<Long, Alerta> porProduto = alertaRepository.findAll().stream()
                 .collect(Collectors.toMap(a -> a.getProduto().getId(), Function.identity()));
         OffsetDateTime agora = OffsetDateTime.now();
-        for (Produto p : produtoRepository.findAll()) {
+        for (Produto p : produtos) {
             sincronizar(p, porProduto.get(p.getId()), agora);
         }
     }

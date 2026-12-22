@@ -100,7 +100,7 @@ public class ProdutoService {
     /** Atualiza o cadastro. O saldo NÃO é alterado aqui — use movimentações. */
     @Transactional
     public ProdutoResponse atualizar(Long id, ProdutoRequest req) {
-        Produto produto = obter(id);
+        Produto produto = obterParaAtualizar(id);
         String sku = normalizarSku(req.sku());
         if (produtoRepository.existsBySkuIgnoreCaseAndIdNot(sku, id)) {
             throw new ConflitoException("Já existe um produto com o SKU " + sku);
@@ -113,7 +113,7 @@ public class ProdutoService {
 
     @Transactional
     public ProdutoResponse alterarStatus(Long id, boolean ativo) {
-        Produto produto = obter(id);
+        Produto produto = obterParaAtualizar(id);
         if (ativo) {
             produto.ativar();
         } else {
@@ -164,8 +164,9 @@ public class ProdutoService {
                 .toList();
     }
 
-    private Produto obter(Long id) {
-        return produtoRepository.findWithRelacionamentosById(id)
+    /** Trava o produto, como as movimentações: o alerta é acertado pelo saldo atual, sem disputar com uma venda. */
+    private Produto obterParaAtualizar(Long id) {
+        return produtoRepository.findByIdParaAtualizacao(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Produto", id));
     }
 
