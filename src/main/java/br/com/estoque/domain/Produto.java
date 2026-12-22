@@ -2,9 +2,15 @@ package br.com.estoque.domain;
 
 import br.com.estoque.exception.RegraNegocioException;
 import jakarta.persistence.*;
+import org.hibernate.annotations.BatchSize;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Entity
 @Table(name = "produto")
@@ -51,9 +57,9 @@ public class Produto {
     @JoinColumn(name = "categoria_id", nullable = false)
     private Categoria categoria;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "fornecedor_id")
-    private Fornecedor fornecedor;
+    @OneToMany(mappedBy = "produto", cascade = CascadeType.ALL, orphanRemoval = true)
+    @BatchSize(size = 100)
+    private List<ProdutoFornecedor> fornecedores = new ArrayList<>();
 
     @Version
     @Column(nullable = false)
@@ -86,7 +92,7 @@ public class Produto {
 
     public void atualizarDados(String sku, String nome, String descricao, UnidadeMedida unidade,
                                BigDecimal precoCusto, BigDecimal precoVenda, int estoqueMinimo,
-                               Categoria categoria, Fornecedor fornecedor) {
+                               Categoria categoria) {
         this.sku = sku;
         this.nome = nome;
         this.descricao = descricao;
@@ -95,7 +101,46 @@ public class Produto {
         this.precoVenda = precoVenda;
         this.estoqueMinimo = estoqueMinimo;
         this.categoria = categoria;
-        this.fornecedor = fornecedor;
+    }
+
+    /** Quanto um fornecedor cobra: preço da embalagem (null se ainda não se sabe) e unidades nela. */
+    public record Oferta(Fornecedor fornecedor, BigDecimal precoEmbalagem, int unidadesPorEmbalagem) {
+    }
+
+    /** Troca a lista de fornecedores pela informada, mantendo a data do preço dos que não mudaram. */
+    public void definirFornecedores(List<Oferta> ofertas) {
+        Set<Long> ids = new HashSet<>();
+        for (Oferta o : ofertas) {
+            if (!ids.add(o.fornecedor().getId())) {
+                throw new RegraNegocioException("O fornecedor " + o.fornecedor().getNome() + " aparece mais de uma vez");
+            }
+            if (!o.fornecedor().isAtivo() && doFornecedor(o.fornecedor().getId()) == null) {
+                throw new RegraNegocioException("Fornecedor inativo não pode ser vinculado ao produto");
+            }
+        }
+        fornecedores.removeIf(pf -> !ids.contains(pf.getFornecedor().getId()));
+        for (Oferta o : ofertas) {
+            ProdutoFornecedor pf = doFornecedor(o.fornecedor().getId());
+            if (pf == null) {
+                pf = new ProdutoFornecedor(this, o.fornecedor());
+                fornecedores.add(pf);
+            }
+            pf.definirPreco(o.precoEmbalagem(), o.unidadesPorEmbalagem());
+        }
+    }
+
+    private ProdutoFornecedor doFornecedor(Long fornecedorId) {
+        return fornecedores.stream().filter(pf -> pf.getFornecedor().getId().equals(fornecedorId))
+                .findFirst().orElse(null);
+    }
+
+    /** Do mais barato por unidade para o mais caro; os sem preço e os inativos vão para o fim, por nome. */
+    public List<ProdutoFornecedor> getFornecedoresPorPreco() {
+        return fornecedores.stream()
+                .sorted(Comparator.comparing((ProdutoFornecedor pf) -> !pf.isComparavel())
+                        .thenComparing(pf -> pf.isComparavel() ? pf.getPrecoUnitario() : BigDecimal.ZERO)
+                        .thenComparing(pf -> pf.getFornecedor().getNome(), String.CASE_INSENSITIVE_ORDER))
+                .toList();
     }
 
     /**
@@ -169,7 +214,6 @@ public class Produto {
     public int getEstoqueMinimo() { return estoqueMinimo; }
     public boolean isAtivo() { return ativo; }
     public Categoria getCategoria() { return categoria; }
-    public Fornecedor getFornecedor() { return fornecedor; }
     public Long getVersao() { return versao; }
     public OffsetDateTime getCriadoEm() { return criadoEm; }
     public OffsetDateTime getAtualizadoEm() { return atualizadoEm; }

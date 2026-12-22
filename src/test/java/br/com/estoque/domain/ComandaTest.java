@@ -68,7 +68,7 @@ class ComandaTest {
     void mesmoProdutoComPrecoAlteradoMantemOPrecoDoPrimeiroLancamento() {
         comanda.lancarItem(refrigerante, 2, null, null);
         refrigerante.atualizarDados("R1", "Refrigerante lata", null, UnidadeMedida.UN,
-                BigDecimal.ONE, new BigDecimal("7.00"), 0, null, null);
+                BigDecimal.ONE, new BigDecimal("7.00"), 0, null);
         comanda.lancarItem(refrigerante, 1, null, null);
 
         assertThat(comanda.getItens()).hasSize(1);
@@ -130,7 +130,7 @@ class ComandaTest {
     void guardaPrecoDoMomentoDoLancamento() {
         ComandaItem item = comanda.lancarItem(refrigerante, 1, null, null);
         refrigerante.atualizarDados("R1", "Refrigerante lata", null, UnidadeMedida.UN,
-                BigDecimal.ONE, new BigDecimal("9.00"), 0, null, null);
+                BigDecimal.ONE, new BigDecimal("9.00"), 0, null);
 
         assertThat(item.getPrecoUnitario()).isEqualByComparingTo("6.50");
     }
@@ -278,7 +278,7 @@ class ComandaTest {
     private static Produto produto(Long id, String nome, String precoVenda) {
         Produto p = new Produto("SKU-" + id, nome);
         p.atualizarDados("SKU-" + id, nome, null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal(precoVenda),
-                0, null, null);
+                0, null);
         ReflectionTestUtils.setField(p, "id", id);
         return p;
     }

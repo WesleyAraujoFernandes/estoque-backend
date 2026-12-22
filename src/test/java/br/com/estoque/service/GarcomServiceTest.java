@@ -183,7 +183,7 @@ class GarcomServiceTest {
     /** Comanda de R$ 200. */
     private static Comanda fechada(Garcom g, boolean taxa) {
         Produto p = new Produto("SKU", "Prato");
-        p.atualizarDados("SKU", "Prato", null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal("200"), 0, null, null);
+        p.atualizarDados("SKU", "Prato", null, UnidadeMedida.UN, BigDecimal.ONE, new BigDecimal("200"), 0, null);
         Comanda c = new Comanda(1, null, null, null, g, null);
         c.lancarItem(p, 1, null, null);
         c.fechar(taxa, null, null,

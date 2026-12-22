@@ -228,7 +228,7 @@ class AvisoEstoqueServiceTest {
     private static Produto produto(Long id, String nome, int saldo, int minimo) {
         Produto p = new Produto("SKU-" + id, nome);
         p.atualizarDados("SKU-" + id, nome, null, UnidadeMedida.UN, BigDecimal.ONE, BigDecimal.TEN,
-                minimo, null, null);
+                minimo, null);
         if (saldo > 0) {
             p.aplicarMovimentacao(TipoMovimentacao.ENTRADA, saldo);
         }

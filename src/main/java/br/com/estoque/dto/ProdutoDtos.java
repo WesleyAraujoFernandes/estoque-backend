@@ -1,15 +1,53 @@
 package br.com.estoque.dto;
 
 import br.com.estoque.domain.Produto;
+import br.com.estoque.domain.ProdutoFornecedor;
 import br.com.estoque.domain.UnidadeMedida;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public final class ProdutoDtos {
 
     private ProdutoDtos() {
+    }
+
+    /** Quanto um fornecedor cobra pelo produto. */
+    public record FornecedorPrecoRequest(
+            @NotNull(message = "Escolha o fornecedor")
+            Long fornecedorId,
+
+            /** Preço da embalagem inteira. Sem valor: ainda não se sabe, fica fora da comparação. */
+            @Positive(message = "Preço deve ser maior que zero")
+            @Digits(integer = 10, fraction = 2, message = "Preço inválido")
+            BigDecimal precoEmbalagem,
+
+            /** Quantas unidades do produto vêm na embalagem: 1 avulso, 12 num pack, 24 num engradado... */
+            @NotNull(message = "Informe quantas unidades vêm na embalagem")
+            @Positive(message = "Unidades por embalagem deve ser maior que zero")
+            @Max(value = 99999, message = "Unidades por embalagem: valor muito alto")
+            Integer unidadesPorEmbalagem
+    ) {
+    }
+
+    public record FornecedorPrecoResponse(
+            Long fornecedorId,
+            String nome,
+            boolean ativo,
+            BigDecimal precoEmbalagem,
+            int unidadesPorEmbalagem,
+            /** Preço de uma unidade, usado na comparação; null sem preço. */
+            BigDecimal precoUnitario,
+            OffsetDateTime precoAtualizadoEm
+    ) {
+        static FornecedorPrecoResponse from(ProdutoFornecedor pf) {
+            var f = pf.getFornecedor();
+            return new FornecedorPrecoResponse(f.getId(), f.getNome(), f.isAtivo(), pf.getPrecoEmbalagem(),
+                    pf.getUnidadesPorEmbalagem(), pf.getPrecoUnitario(), pf.getPrecoAtualizadoEm());
+        }
     }
 
     public record ProdutoRequest(
@@ -48,7 +86,9 @@ public final class ProdutoDtos {
             @NotNull(message = "Categoria é obrigatória")
             Long categoriaId,
 
-            Long fornecedorId,
+            /** Quem vende o produto e por quanto. Sem o campo (null), a edição mantém os atuais. */
+            @Size(max = 50, message = "No máximo 50 fornecedores por produto")
+            List<@NotNull @Valid FornecedorPrecoRequest> fornecedores,
 
             /** Usado apenas na criação: gera uma movimentação de ENTRADA inicial. Ignorado na edição. */
             @PositiveOrZero(message = "Estoque inicial não pode ser negativo")
@@ -73,20 +113,20 @@ public final class ProdutoDtos {
             Integer sugestaoReposicao,
             boolean ativo,
             Ref categoria,
-            Ref fornecedor,
+            /** O mais barato por unidade primeiro; sem preço e inativos no fim. */
+            List<FornecedorPrecoResponse> fornecedores,
             Long versao,
             OffsetDateTime criadoEm,
             OffsetDateTime atualizadoEm
     ) {
         public static ProdutoResponse from(Produto p) {
             var cat = p.getCategoria();
-            var forn = p.getFornecedor();
             return new ProdutoResponse(
                     p.getId(), p.getSku(), p.getNome(), p.getDescricao(), p.getUnidade(),
                     p.getPrecoCusto(), p.getPrecoVenda(), p.getQuantidade(), p.getEstoqueMinimo(),
                     p.getEstoqueIdeal(), p.isAbaixoDoMinimo(), p.getSugestaoReposicao(), p.isAtivo(),
                     cat == null ? null : new Ref(cat.getId(), cat.getNome()),
-                    forn == null ? null : new Ref(forn.getId(), forn.getNome()),
+                    p.getFornecedoresPorPreco().stream().map(FornecedorPrecoResponse::from).toList(),
                     p.getVersao(), p.getCriadoEm(), p.getAtualizadoEm());
         }
     }

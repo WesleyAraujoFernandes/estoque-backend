@@ -137,7 +137,7 @@ class AlertaServiceTest {
 
     private static Produto produto(Long id, int saldo) {
         Produto p = new Produto("SKU-" + id, "Suco");
-        p.atualizarDados("SKU-" + id, "Suco", null, UnidadeMedida.UN, BigDecimal.ONE, BigDecimal.TEN, 10, null, null);
+        p.atualizarDados("SKU-" + id, "Suco", null, UnidadeMedida.UN, BigDecimal.ONE, BigDecimal.TEN, 10, null);
         p.aplicarMovimentacao(TipoMovimentacao.AJUSTE, saldo);
         ReflectionTestUtils.setField(p, "id", id);
         return p;
