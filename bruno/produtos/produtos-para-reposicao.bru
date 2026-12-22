@@ -1,0 +1,19 @@
+meta {
+  name: Produtos para reposição
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/produtos/reposicao
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Produtos ativos no estoque mínimo ou abaixo, do mais crítico para o menos.
+}

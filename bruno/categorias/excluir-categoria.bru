@@ -1,0 +1,25 @@
+meta {
+  name: Excluir categoria
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/categorias/{{categoriaTesteId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 204
+}
+
+script:post-response {
+  if (res.status === 204) {
+    bru.deleteVar("categoriaTesteId");
+  }
+}
+
+docs {
+  409 se houver produtos na categoria.
+}

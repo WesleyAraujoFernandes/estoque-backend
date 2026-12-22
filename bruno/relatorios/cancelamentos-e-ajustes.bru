@@ -1,0 +1,20 @@
+meta {
+  name: Cancelamentos e ajustes
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/relatorios/cancelamentos?dataInicio={{dataInicio}}&dataFim={{dataFim}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  dataInicio: {{dataInicio}}
+  dataFim: {{dataFim}}
+}
+
+assert {
+  res.status: eq 200
+}

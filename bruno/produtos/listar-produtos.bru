@@ -1,0 +1,26 @@
+meta {
+  name: Listar produtos
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/produtos
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~busca: refri
+  ~categoriaId: {{categoriaId}}
+  ~fornecedorId: {{fornecedorId}}
+  ~ativo: true
+  ~abaixoDoMinimo: true
+  ~page: 0
+  ~size: 20
+  ~sort: nome,asc
+}
+
+assert {
+  res.status: eq 200
+}

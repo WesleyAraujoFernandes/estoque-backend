@@ -1,0 +1,24 @@
+meta {
+  name: Atualizar usuário
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/usuarios/{{usuarioId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nome": "Operador Teste",
+    "email": "{{usuarioEmail}}",
+    "perfil": "OPERADOR",
+    "ativo": false
+  }
+}
+
+assert {
+  res.status: eq 200
+}

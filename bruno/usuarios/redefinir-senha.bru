@@ -1,0 +1,21 @@
+meta {
+  name: Redefinir senha
+  type: http
+  seq: 5
+}
+
+patch {
+  url: {{baseUrl}}/api/usuarios/{{usuarioId}}/senha
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "novaSenha": "outraSenha123"
+  }
+}
+
+assert {
+  res.status: eq 204
+}

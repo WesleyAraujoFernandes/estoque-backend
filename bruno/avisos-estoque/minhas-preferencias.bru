@@ -1,0 +1,15 @@
+meta {
+  name: Minhas preferências
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/avisos-estoque/preferencias
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

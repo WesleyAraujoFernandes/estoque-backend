@@ -1,0 +1,34 @@
+meta {
+  name: Abrir comanda
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/comandas
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "numero": 9901,
+    "mesa": "5",
+    "cliente": "João",
+    "observacao": ""
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("comandaId", res.body.id);
+  }
+}
+
+docs {
+  409 se já houver uma comanda aberta com o mesmo número.
+}

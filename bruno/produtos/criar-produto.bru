@@ -1,0 +1,46 @@
+meta {
+  name: Criar produto
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/produtos
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "sku": "BRUNO-{{$timestamp}}",
+    "nome": "Refrigerante lata 350ml",
+    "descricao": "Lata 350ml",
+    "unidade": "UN",
+    "precoCusto": 3.5,
+    "precoVenda": 7,
+    "estoqueMinimo": 10,
+    "estoqueIdeal": 48,
+    "categoriaId": {{categoriaId}},
+    "fornecedorId": {{fornecedorId}},
+    "estoqueInicial": 24
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("produtoId", res.body.id);
+    bru.setVar("produtoSku", res.body.sku);
+  }
+}
+
+docs {
+  Unidades: UN, CX, PC, KG, LT, MT, PCT.
+
+  `estoqueInicial` gera uma ENTRADA automática. `fornecedorId` e `estoqueIdeal` são opcionais.
+
+  Não há rota para excluir produto: cada envio deixa um produto novo no banco.
+}

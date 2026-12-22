@@ -1,0 +1,20 @@
+meta {
+  name: Vendas
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/relatorios/vendas?dataInicio={{dataInicio}}&dataFim={{dataFim}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  dataInicio: {{dataInicio}}
+  dataFim: {{dataFim}}
+}
+
+assert {
+  res.status: eq 200
+}

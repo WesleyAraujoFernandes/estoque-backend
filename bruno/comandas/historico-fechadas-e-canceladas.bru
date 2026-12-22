@@ -1,0 +1,30 @@
+meta {
+  name: Histórico (fechadas e canceladas)
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/comandas
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~status: FECHADA
+  ~tipo: MESA
+  ~numero: 9901
+  ~dataInicio: {{dataInicio}}
+  ~dataFim: {{dataFim}}
+  ~page: 0
+  ~size: 20
+  ~sort: encerradaEm,desc
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  `status`: FECHADA ou CANCELADA. `tipo`: MESA ou BALCAO. Datas pelo encerramento.
+}

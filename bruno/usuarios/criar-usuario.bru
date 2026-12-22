@@ -1,0 +1,37 @@
+meta {
+  name: Criar usuário
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/usuarios
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nome": "Operador Teste",
+    "email": "operador-{{$timestamp}}@estoque.local",
+    "senha": "senha12345",
+    "perfil": "OPERADOR"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("usuarioId", res.body.id);
+    bru.setVar("usuarioEmail", res.body.email);
+  }
+}
+
+docs {
+  Perfis: ADMIN, GERENTE, OPERADOR. Senha: 8 a 72 caracteres.
+
+  Não há rota para excluir usuário: cada envio deixa um usuário novo no banco.
+}

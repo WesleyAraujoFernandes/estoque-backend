@@ -1,0 +1,22 @@
+meta {
+  name: Atualizar categoria
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/categorias/{{categoriaTesteId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nome": "Categoria Teste Bruno",
+    "descricao": "Alterada pelo Bruno"
+  }
+}
+
+assert {
+  res.status: eq 200
+}

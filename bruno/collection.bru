@@ -1,0 +1,29 @@
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+script:pre-request {
+  // Período padrão: do dia 1º do mês até hoje. Para fixar outro, crie dataInicio e dataFim no ambiente.
+  const hoje = new Date();
+  const iso = (d) => [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-");
+  if (!bru.getEnvVar("dataInicio")) {
+    bru.setVar("dataInicio", iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)));
+  }
+  if (!bru.getEnvVar("dataFim")) {
+    bru.setVar("dataFim", iso(hoje));
+  }
+}
+
+docs {
+  # Estoque Backend API
+
+  1. Selecione o ambiente **Local**.
+  2. Rode **Autenticação > Login**. O token fica em memória e as demais requisições o usam.
+  3. As requisições "Criar" guardam o id retornado, usado pelas de buscar, alterar e excluir da mesma pasta.
+
+  Para usar um registro que já existe, preencha o id no ambiente **Local**. O valor guardado por uma requisição "Criar" tem prioridade sobre o do ambiente até o VS Code ser reaberto.
+}

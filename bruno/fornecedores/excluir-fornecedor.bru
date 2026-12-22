@@ -1,0 +1,25 @@
+meta {
+  name: Excluir fornecedor
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/fornecedores/{{fornecedorTesteId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 204
+}
+
+script:post-response {
+  if (res.status === 204) {
+    bru.deleteVar("fornecedorTesteId");
+  }
+}
+
+docs {
+  Exclui, ou apenas inativa se houver produtos vinculados.
+}

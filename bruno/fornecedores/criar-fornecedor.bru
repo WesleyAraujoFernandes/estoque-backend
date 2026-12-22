@@ -1,0 +1,34 @@
+meta {
+  name: Criar fornecedor
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/fornecedores
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nome": "Fornecedor Teste Bruno",
+    "cnpj": "12345678000190",
+    "email": "contato@exemplo.com",
+    "telefone": "(11) 99999-0000"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("fornecedorTesteId", res.body.id);
+  }
+}
+
+docs {
+  CNPJ opcional: 14 dígitos, só números.
+}

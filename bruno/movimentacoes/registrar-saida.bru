@@ -1,0 +1,34 @@
+meta {
+  name: Registrar saída
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/movimentacoes
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "produtoId": {{produtoId}},
+    "tipo": "SAIDA",
+    "quantidade": 2,
+    "observacao": "Avaria"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("movimentacaoId", res.body.id);
+  }
+}
+
+docs {
+  422 se o saldo for insuficiente.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Confirmar pelo link (público)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/avisos-estoque/confirmar-link
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "token": "COLE_AQUI_O_TOKEN_DO_LINK"
+  }
+}
+
+docs {
+  Sem login: a credencial é o token que vem no link da mensagem. Com o texto de exemplo, a resposta é 422.
+}

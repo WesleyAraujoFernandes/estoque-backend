@@ -1,0 +1,28 @@
+meta {
+  name: Criar categoria
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/categorias
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nome": "Categoria Teste Bruno",
+    "descricao": "Criada pelo Bruno"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("categoriaTesteId", res.body.id);
+  }
+}

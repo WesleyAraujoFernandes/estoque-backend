@@ -1,0 +1,15 @@
+meta {
+  name: Buscar comanda
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Cancelar item
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/itens/{{itemId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("valorPagamento", (res.body.subtotal * 1.1).toFixed(2));
+  }
+}

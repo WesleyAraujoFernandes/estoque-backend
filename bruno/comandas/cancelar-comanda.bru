@@ -1,0 +1,27 @@
+meta {
+  name: Cancelar comanda
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/cancelar
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "motivo": "Cliente desistiu"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Aberta: sem cobrança e sem mexer no estoque.
+
+  Fechada (só ADMIN e GERENTE): desfaz a venda e devolve os itens ao estoque.
+}

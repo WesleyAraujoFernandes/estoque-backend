@@ -1,0 +1,34 @@
+meta {
+  name: Registrar ajuste (inventário)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/movimentacoes
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "produtoId": {{produtoId}},
+    "tipo": "AJUSTE",
+    "quantidade": 30,
+    "observacao": "Contagem de inventário"
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("movimentacaoId", res.body.id);
+  }
+}
+
+docs {
+  `quantidade` é o novo saldo contado. `observacao` é obrigatória.
+}

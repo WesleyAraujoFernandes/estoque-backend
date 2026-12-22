@@ -1,0 +1,15 @@
+meta {
+  name: Buscar movimentação
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/movimentacoes/{{movimentacaoId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

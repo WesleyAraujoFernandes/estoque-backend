@@ -1,0 +1,15 @@
+meta {
+  name: Buscar fornecedor
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/fornecedores/{{fornecedorId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

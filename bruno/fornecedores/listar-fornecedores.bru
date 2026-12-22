@@ -1,0 +1,22 @@
+meta {
+  name: Listar fornecedores
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/fornecedores
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~nome: exemplo
+  ~page: 0
+  ~size: 20
+  ~sort: nome,asc
+}
+
+assert {
+  res.status: eq 200
+}

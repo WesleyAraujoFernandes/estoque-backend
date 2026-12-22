@@ -1,0 +1,15 @@
+meta {
+  name: Buscar produto
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/produtos/{{produtoId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

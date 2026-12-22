@@ -1,0 +1,31 @@
+meta {
+  name: Alterar quantidade do item
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/itens/{{itemId}}/quantidade
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "delta": 1
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("valorPagamento", (res.body.subtotal * 1.1).toFixed(2));
+  }
+}
+
+docs {
+  Botões + e −: soma `delta` (positivo ou negativo). Chegando a zero, o item é cancelado.
+}

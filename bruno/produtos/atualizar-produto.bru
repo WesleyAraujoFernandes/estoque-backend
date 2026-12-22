@@ -1,0 +1,34 @@
+meta {
+  name: Atualizar produto
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/produtos/{{produtoId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "sku": "{{produtoSku}}",
+    "nome": "Refrigerante lata 350ml",
+    "descricao": "Lata 350ml",
+    "unidade": "UN",
+    "precoCusto": 3.5,
+    "precoVenda": 7.5,
+    "estoqueMinimo": 10,
+    "estoqueIdeal": 48,
+    "categoriaId": {{categoriaId}},
+    "fornecedorId": {{fornecedorId}}
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  O saldo só muda via movimentações.
+}

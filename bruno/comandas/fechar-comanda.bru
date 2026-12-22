@@ -1,0 +1,35 @@
+meta {
+  name: Fechar comanda
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/fechar
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "taxaServico": true,
+    "desconto": 0,
+    "pessoas": 1,
+    "pagamentos": [
+      {
+        "forma": "PIX",
+        "valor": {{valorPagamento}}
+      }
+    ]
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Confere pagamentos e baixa o estoque. Formas: DINHEIRO, PIX, DEBITO, CREDITO.
+
+  Valor acima do total só é aceito em dinheiro (troco).
+}

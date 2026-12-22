@@ -1,0 +1,20 @@
+meta {
+  name: Produtos vendidos
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/relatorios/produtos-vendidos?dataInicio={{dataInicio}}&dataFim={{dataFim}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  dataInicio: {{dataInicio}}
+  dataFim: {{dataFim}}
+}
+
+assert {
+  res.status: eq 200
+}

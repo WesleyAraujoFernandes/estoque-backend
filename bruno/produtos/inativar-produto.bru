@@ -1,0 +1,15 @@
+meta {
+  name: Inativar produto
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/api/produtos/{{produtoId}}/inativar
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

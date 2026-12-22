@@ -1,0 +1,15 @@
+meta {
+  name: Ativar fornecedor
+  type: http
+  seq: 6
+}
+
+patch {
+  url: {{baseUrl}}/api/fornecedores/{{fornecedorTesteId}}/ativar
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

@@ -1,0 +1,36 @@
+meta {
+  name: Salvar preferências
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/avisos-estoque/preferencias
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "ativo": false,
+    "canais": [
+      "EMAIL"
+    ],
+    "modo": "INTERVALO",
+    "intervaloHoras": 4,
+    "horario": "08:00:00",
+    "whatsapp": null
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Altera as preferências do usuário logado. Use `ativo: true` para ligar os avisos.
+
+  Canais: EMAIL, WHATSAPP (exige `whatsapp`) e SMS (ainda indisponível).
+
+  Modo: INTERVALO (usa `intervaloHoras`, 1 a 24) ou DIARIO (usa `horario`).
+}

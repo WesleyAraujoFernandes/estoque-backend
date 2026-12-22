@@ -1,0 +1,34 @@
+meta {
+  name: Lançar item
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/itens
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "produtoId": {{produtoId}},
+    "quantidade": 2,
+    "observacao": "Gelado"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) {
+    bru.setVar("itemId", res.body.itens[res.body.itens.length - 1].id);
+    bru.setVar("valorPagamento", (res.body.subtotal * 1.1).toFixed(2));
+  }
+}
+
+docs {
+  Usa o preço de venda atual. Guarda `itemId` e, em `valorPagamento`, o total com 10% de taxa para o fechamento.
+}

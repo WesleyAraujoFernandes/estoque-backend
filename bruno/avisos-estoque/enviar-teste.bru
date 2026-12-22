@@ -1,0 +1,23 @@
+meta {
+  name: Enviar teste
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/avisos-estoque/preferencias/teste?canal=EMAIL
+  body: none
+  auth: inherit
+}
+
+params:query {
+  canal: EMAIL
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Com SMTP ou WhatsApp configurado, envia uma mensagem de verdade. `canal`: EMAIL ou WHATSAPP.
+}

@@ -1,0 +1,29 @@
+meta {
+  name: Listar movimentações
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/movimentacoes
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~produtoId: {{produtoId}}
+  ~tipo: ENTRADA
+  ~dataInicio: {{dataInicio}}
+  ~dataFim: {{dataFim}}
+  ~page: 0
+  ~size: 20
+  ~sort: dataMovimentacao,desc
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  `tipo`: ENTRADA, SAIDA ou AJUSTE.
+}
