@@ -6,6 +6,7 @@ import br.com.estoque.controller.AuthController;
 import br.com.estoque.controller.CategoriaController;
 import br.com.estoque.controller.DashboardController;
 import br.com.estoque.controller.FornecedorController;
+import br.com.estoque.controller.GarcomController;
 import br.com.estoque.controller.MovimentacaoController;
 import br.com.estoque.controller.ProdutoController;
 import br.com.estoque.controller.RelatorioController;
@@ -18,6 +19,7 @@ import br.com.estoque.repository.UsuarioRepository;
 import br.com.estoque.service.AlertaService;
 import br.com.estoque.service.CategoriaService;
 import br.com.estoque.service.FornecedorService;
+import br.com.estoque.service.GarcomService;
 import br.com.estoque.service.MovimentacaoService;
 import br.com.estoque.service.ProdutoService;
 import br.com.estoque.service.RelatorioService;
@@ -51,7 +53,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * com os serviços simulados. Não precisa de banco.
  */
 @WebMvcTest(controllers = {AlertaController.class, AuthController.class, CategoriaController.class, DashboardController.class,
-        FornecedorController.class, MovimentacaoController.class, ProdutoController.class, RelatorioController.class,
+        FornecedorController.class, GarcomController.class, MovimentacaoController.class, ProdutoController.class, RelatorioController.class,
         UsuarioController.class})
 @Import({SecurityConfig.class, CorsConfig.class, JwtService.class, UsuarioDetailsService.class,
         UsuarioJwtAuthenticationConverter.class})
@@ -80,6 +82,8 @@ class SegurancaWebMvcTest {
     private CategoriaService categoriaService;
     @MockitoBean
     private FornecedorService fornecedorService;
+    @MockitoBean
+    private GarcomService garcomService;
     @MockitoBean
     private ProdutoService produtoService;
     @MockitoBean
@@ -198,6 +202,25 @@ class SegurancaWebMvcTest {
         mvc.perform(post("/api/categorias").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Nova\"}"))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void operadorNaoAcessaGarcons() throws Exception {
+        for (String url : List.of("/api/garcons", "/api/garcons/1", "/api/garcons/1/descontos")) {
+            mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(operador)))
+                    .andExpect(status().isForbidden());
+            mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(gerente)))
+                    .andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void garcomComComissaoAcimaDe100Retorna400() throws Exception {
+        mvc.perform(post("/api/garcons").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Ana\",\"turnoPreferencial\":\"NOITE\",\"diasTrabalho\":[\"SEX\"],"
+                                + "\"comissoesPorTurno\":{\"NOITE\":101}}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

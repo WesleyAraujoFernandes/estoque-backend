@@ -1,0 +1,134 @@
+package br.com.estoque.service;
+
+import br.com.estoque.domain.DiaSemana;
+import br.com.estoque.domain.Garcom;
+import br.com.estoque.domain.GarcomDesconto;
+import br.com.estoque.domain.MotivoDesconto;
+import br.com.estoque.domain.Perfil;
+import br.com.estoque.domain.Turno;
+import br.com.estoque.domain.Usuario;
+import br.com.estoque.dto.GarcomDtos.DescontoRequest;
+import br.com.estoque.dto.GarcomDtos.GarcomRequest;
+import br.com.estoque.exception.RegraNegocioException;
+import br.com.estoque.repository.GarcomDescontoRepository;
+import br.com.estoque.repository.GarcomRepository;
+import br.com.estoque.repository.UsuarioRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class GarcomServiceTest {
+
+    private static final ZoneId ZONA = ZoneId.of("America/Sao_Paulo");
+
+    @Mock
+    private GarcomRepository garcomRepository;
+    @Mock
+    private GarcomDescontoRepository descontoRepository;
+    @Mock
+    private UsuarioRepository usuarioRepository;
+
+    private GarcomService service;
+    private final Usuario gerente = new Usuario("Gerente", "g@estoque.local", "x", Perfil.GERENTE);
+
+    @BeforeEach
+    void setUp() {
+        service = new GarcomService(garcomRepository, descontoRepository, usuarioRepository, ZONA.getId());
+    }
+
+    @Test
+    void semComissaoInformadaUsaDezPorCento() {
+        when(garcomRepository.save(any())).then(returnsFirstArg());
+
+        var g = service.criar(req(null, null, null));
+
+        assertThat(g.nome()).isEqualTo("Ana");
+        assertThat(g.comissaoPadrao()).isEqualByComparingTo("10");
+        assertThat(g.comissoesPorTurno()).isEmpty();
+        assertThat(g.diasTrabalho()).containsExactly(DiaSemana.SEX, DiaSemana.SAB);
+    }
+
+    @Test
+    void edicaoTrocaAsComissoesPropriasEOsDias() {
+        Garcom g = new Garcom("Ana", Turno.NOITE);
+        g.definirDiasEComissoes(Set.of(DiaSemana.SEG, DiaSemana.SEX), null, Map.of(Turno.MANHA, BigDecimal.ONE),
+                Map.of(DiaSemana.SEG, BigDecimal.TWO));
+        when(garcomRepository.findById(1L)).thenReturn(Optional.of(g));
+
+        var r = service.atualizar(1L, req(new BigDecimal("8"), Map.of(Turno.NOITE, new BigDecimal("12.5")),
+                Map.of(DiaSemana.SAB, new BigDecimal("15"))));
+
+        assertThat(r.comissaoPadrao()).isEqualByComparingTo("8");
+        assertThat(r.comissoesPorTurno()).containsOnlyKeys(Turno.NOITE);
+        assertThat(r.comissoesPorDia()).containsOnlyKeys(DiaSemana.SAB);
+        assertThat(r.diasTrabalho()).containsExactly(DiaSemana.SEX, DiaSemana.SAB);
+    }
+
+    @Test
+    void naoAceitaComissaoDeDiaQueNaoTrabalha() {
+        assertThatThrownBy(() -> service.criar(req(null, null, Map.of(DiaSemana.DOM, BigDecimal.TEN))))
+                .isInstanceOf(RegraNegocioException.class);
+        verify(garcomRepository, never()).save(any());
+    }
+
+    @Test
+    void descontoSemDataFicaComADeHojeEGuardaQuemLancou() {
+        when(garcomRepository.findById(1L)).thenReturn(Optional.of(new Garcom("Ana", Turno.NOITE)));
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(gerente));
+        when(descontoRepository.save(any())).then(returnsFirstArg());
+
+        var d = service.lancarDesconto(1L, desconto(null), 2L);
+
+        assertThat(d.data()).isEqualTo(LocalDate.now(ZONA));
+        assertThat(d.lancadoPor()).isEqualTo("Gerente");
+        assertThat(d.descricao()).isEqualTo("Duas taças");
+    }
+
+    @Test
+    void naoAceitaDescontoComDataFutura() {
+        when(garcomRepository.findById(1L)).thenReturn(Optional.of(new Garcom("Ana", Turno.NOITE)));
+
+        assertThatThrownBy(() -> service.lancarDesconto(1L, desconto(LocalDate.now(ZONA).plusDays(1)), 2L))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining("futura");
+        verify(descontoRepository, never()).save(any());
+    }
+
+    @Test
+    void descontoSoPodeSerCanceladoUmaVez() {
+        GarcomDesconto d = new GarcomDesconto(new Garcom("Ana", Turno.NOITE), MotivoDesconto.OUTRO, "Vale",
+                BigDecimal.TEN, LocalDate.now(ZONA), gerente);
+        when(descontoRepository.findByIdAndGarcomId(5L, 1L)).thenReturn(Optional.of(d));
+        when(usuarioRepository.findById(2L)).thenReturn(Optional.of(gerente));
+
+        assertThat(service.cancelarDesconto(1L, 5L, 2L).canceladoPor()).isEqualTo("Gerente");
+        assertThatThrownBy(() -> service.cancelarDesconto(1L, 5L, 2L)).isInstanceOf(RegraNegocioException.class);
+    }
+
+    private static GarcomRequest req(BigDecimal padrao, Map<Turno, BigDecimal> porTurno,
+                                     Map<DiaSemana, BigDecimal> porDia) {
+        return new GarcomRequest(" Ana ", Turno.NOITE, padrao, porTurno, Set.of(DiaSemana.SAB, DiaSemana.SEX), porDia,
+                new BigDecimal("1500"));
+    }
+
+    private static DescontoRequest desconto(LocalDate data) {
+        return new DescontoRequest(MotivoDesconto.QUEBRA_UTENSILIO, " Duas taças ", new BigDecimal("40"), data);
+    }
+}
