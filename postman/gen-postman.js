@@ -148,6 +148,17 @@ const items = [
         ...page('dataMovimentacao,desc'),
       ],
     }),
+    req('Movimentações agrupadas', 'GET', 'api/movimentacoes/agrupadas', {
+      query: [
+        ['produtoId', '{{produtoId}}', false],
+        ['tipo', 'ENTRADA', false, 'ENTRADA, SAIDA ou AJUSTE'],
+        ['dataInicio', '{{dataInicio}}', false, 'AAAA-MM-DD'],
+        ['dataFim', '{{dataFim}}', false, 'AAAA-MM-DD'],
+        ['page', '0', false],
+        ['size', '20', false],
+      ],
+      description: 'Somadas por dia, produto e tipo, dos dias mais recentes para os mais antigos.',
+    }),
     req('Buscar movimentação', 'GET', 'api/movimentacoes/{{movimentacaoId}}'),
     req('Registrar entrada', 'POST', 'api/movimentacoes', {
       body: { produtoId: '{{produtoId}}', tipo: 'ENTRADA', quantidade: 12, custoUnitario: 3.6, documento: 'NF 1234', observacao: 'Compra semanal' },

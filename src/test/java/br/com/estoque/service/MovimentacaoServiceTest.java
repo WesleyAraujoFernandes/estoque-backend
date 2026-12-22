@@ -14,7 +14,13 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.util.ReflectionTestUtils;
+
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,6 +71,39 @@ class MovimentacaoServiceTest {
 
         assertThat(produto.getPrecoCusto()).isEqualByComparingTo("2.50");
         assertThat(produto.getQuantidade()).isEqualTo(15);
+    }
+
+    @Test
+    void agrupadasTrazemOsDadosDaMovimentacaoSoQuandoElaEhUnica() {
+        var varias = grupo("SAIDA", 3, -5, 7L);
+        var uma = grupo("ENTRADA", 1, 12, 2L);
+        Movimentacao entrada = new Movimentacao(produto, TipoMovimentacao.ENTRADA, 12, 24, 36, null, "NF 1234", null);
+        ReflectionTestUtils.setField(entrada, "id", 2L);
+        when(movimentacaoRepository.agrupar(any(), any(), any(), any(), any(), any()))
+                .thenReturn(new PageImpl<>(List.of(varias, uma)));
+        when(movimentacaoRepository.findByIdIn(List.of(2L))).thenReturn(List.of(entrada));
+
+        var linhas = service.listarAgrupadas(null, null, null, null, PageRequest.of(0, 20)).content();
+
+        assertThat(linhas.get(0).variacao()).isEqualTo(-5);
+        assertThat(linhas.get(0).movimentacoes()).isEqualTo(3);
+        assertThat(linhas.get(0).unica()).isNull();
+        assertThat(linhas.get(1).unica().documento()).isEqualTo("NF 1234");
+    }
+
+    @Test
+    void agrupadasRecusamPeriodoInvertido() {
+        assertThatThrownBy(() -> service.listarAgrupadas(null, null, LocalDate.of(2026, 12, 2),
+                LocalDate.of(2026, 12, 1), PageRequest.of(0, 20))).isInstanceOf(RegraNegocioException.class);
+    }
+
+    private static MovimentacaoRepository.Grupo grupo(String tipo, long movimentacoes, long variacao, Long ultimoId) {
+        var g = mock(MovimentacaoRepository.Grupo.class);
+        when(g.getTipo()).thenReturn(tipo);
+        when(g.getMovimentacoes()).thenReturn(movimentacoes);
+        when(g.getVariacao()).thenReturn(variacao);
+        lenient().when(g.getUltimoId()).thenReturn(ultimoId);
+        return g;
     }
 
     @Test

@@ -3,6 +3,7 @@ package br.com.estoque.service;
 import br.com.estoque.domain.Movimentacao;
 import br.com.estoque.domain.Produto;
 import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoAgrupadaResponse;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
 import br.com.estoque.dto.PageResponse;
@@ -12,6 +13,7 @@ import br.com.estoque.repository.MovimentacaoRepository;
 import br.com.estoque.repository.ProdutoRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -85,9 +89,7 @@ public class MovimentacaoService {
 
     public PageResponse<MovimentacaoResponse> listar(Long produtoId, TipoMovimentacao tipo,
             LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
-        if (dataInicio != null && dataFim != null && dataFim.isBefore(dataInicio)) {
-            throw new RegraNegocioException("Data final não pode ser anterior à data inicial");
-        }
+        validarPeriodo(dataInicio, dataFim);
         Specification<Movimentacao> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (produtoId != null) {
@@ -105,6 +107,31 @@ public class MovimentacaoService {
             return cb.and(ps.toArray(Predicate[]::new));
         };
         return PageResponse.of(movimentacaoRepository.findAll(spec, pageable), MovimentacaoResponse::from);
+    }
+
+    /** Uma linha por dia, produto e tipo. A ordem é fixa: a ordenação pedida na página é ignorada. */
+    public PageResponse<MovimentacaoAgrupadaResponse> listarAgrupadas(Long produtoId, TipoMovimentacao tipo,
+            LocalDate dataInicio, LocalDate dataFim, Pageable pageable) {
+        validarPeriodo(dataInicio, dataFim);
+        var grupos = movimentacaoRepository.agrupar(produtoId, tipo == null ? null : tipo.name(),
+                inicioDoDia(dataInicio == null ? LocalDate.of(1900, 1, 1) : dataInicio),
+                inicioDoDia(dataFim == null ? LocalDate.of(9999, 1, 1) : dataFim.plusDays(1)),
+                zona.getId(), PageRequest.of(pageable.getPageNumber(), pageable.getPageSize()));
+        List<Long> sozinhas = grupos.stream().filter(g -> g.getMovimentacoes() == 1)
+                .map(MovimentacaoRepository.Grupo::getUltimoId).toList();
+        Map<Long, MovimentacaoResponse> unicas = movimentacaoRepository.findByIdIn(sozinhas).stream()
+                .map(MovimentacaoResponse::from)
+                .collect(Collectors.toMap(MovimentacaoResponse::id, m -> m));
+        return PageResponse.of(grupos, g -> new MovimentacaoAgrupadaResponse(g.getDia(), g.getProdutoId(),
+                g.getProdutoSku(), g.getProdutoNome(), TipoMovimentacao.valueOf(g.getTipo()), g.getMovimentacoes(),
+                g.getVariacao(), g.getPrimeira(), g.getUltima(),
+                g.getMovimentacoes() == 1 ? unicas.get(g.getUltimoId()) : null));
+    }
+
+    private static void validarPeriodo(LocalDate dataInicio, LocalDate dataFim) {
+        if (dataInicio != null && dataFim != null && dataFim.isBefore(dataInicio)) {
+            throw new RegraNegocioException("Data final não pode ser anterior à data inicial");
+        }
     }
 
     public MovimentacaoResponse buscar(Long id) {
