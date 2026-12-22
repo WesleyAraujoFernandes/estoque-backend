@@ -1,0 +1,92 @@
+package br.com.estoque.controller;
+
+import br.com.estoque.dto.GarcomDtos.DescontoRequest;
+import br.com.estoque.dto.GarcomDtos.DescontoResponse;
+import br.com.estoque.dto.GarcomDtos.GarcomRequest;
+import br.com.estoque.dto.GarcomDtos.GarcomResponse;
+import br.com.estoque.dto.PageResponse;
+import br.com.estoque.security.UsuarioLogado;
+import br.com.estoque.service.GarcomService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+/** Só ADMIN e GERENTE, inclusive a leitura: mostra salário e descontos. */
+@RestController
+@RequestMapping("/api/garcons")
+@PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+@Tag(name = "Garçons")
+public class GarcomController {
+
+    private final GarcomService service;
+
+    public GarcomController(GarcomService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public PageResponse<GarcomResponse> listar(
+            @RequestParam(required = false) String nome,
+            @PageableDefault(size = 20, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
+        return service.listar(nome, pageable);
+    }
+
+    @GetMapping("/{id}")
+    public GarcomResponse buscar(@PathVariable Long id) {
+        return service.buscar(id);
+    }
+
+    @PostMapping
+    public ResponseEntity<GarcomResponse> criar(@Valid @RequestBody GarcomRequest req) {
+        GarcomResponse criado = service.criar(req);
+        var location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(criado.id()).toUri();
+        return ResponseEntity.created(location).body(criado);
+    }
+
+    @PutMapping("/{id}")
+    public GarcomResponse atualizar(@PathVariable Long id, @Valid @RequestBody GarcomRequest req) {
+        return service.atualizar(id, req);
+    }
+
+    @PatchMapping("/{id}/ativar")
+    public GarcomResponse ativar(@PathVariable Long id) {
+        return service.alterarStatus(id, true);
+    }
+
+    @PatchMapping("/{id}/inativar")
+    public GarcomResponse inativar(@PathVariable Long id) {
+        return service.alterarStatus(id, false);
+    }
+
+    @GetMapping("/{id}/descontos")
+    @Operation(summary = "Descontos do garçom, mais recentes primeiro, inclusive os cancelados")
+    public PageResponse<DescontoResponse> descontos(@PathVariable Long id,
+                                                    @PageableDefault(size = 20) Pageable pageable) {
+        return service.listarDescontos(id, pageable);
+    }
+
+    @PostMapping("/{id}/descontos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Lança um desconto (quebra de utensílio ou outro motivo)")
+    public DescontoResponse lancarDesconto(@PathVariable Long id, @Valid @RequestBody DescontoRequest req,
+                                           Authentication authentication) {
+        return service.lancarDesconto(id, req, UsuarioLogado.id(authentication));
+    }
+
+    @PostMapping("/{id}/descontos/{descontoId}/cancelar")
+    @Operation(summary = "Cancela um desconto lançado por engano; ele continua no histórico")
+    public DescontoResponse cancelarDesconto(@PathVariable Long id, @PathVariable Long descontoId,
+                                             Authentication authentication) {
+        return service.cancelarDesconto(id, descontoId, UsuarioLogado.id(authentication));
+    }
+}
