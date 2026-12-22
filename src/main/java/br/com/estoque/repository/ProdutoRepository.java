@@ -27,6 +27,11 @@ public interface ProdutoRepository extends JpaRepository<Produto, Long>, JpaSpec
     @Query("select p from Produto p where p.id = :id")
     Optional<Produto> findByIdParaAtualizacao(@Param("id") Long id);
 
+    /** Trava todos, em ordem de id (a mesma das comandas, para evitar deadlock). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from Produto p order by p.id")
+    List<Produto> findAllParaAtualizacao();
+
     boolean existsBySkuIgnoreCase(String sku);
 
     boolean existsBySkuIgnoreCaseAndIdNot(String sku, Long id);

@@ -1,6 +1,7 @@
 package br.com.estoque.domain;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.OffsetDateTime;
 
@@ -9,8 +10,12 @@ import java.time.OffsetDateTime;
  * <p>
  * Existe um por produto. Fecha quando o saldo volta a ficar longe do mínimo (ou o produto é inativado) e
  * reabre, como alerta novo, se o saldo baixar outra vez.
+ * <p>
+ * Grava só as colunas alteradas: configurar o alerta não pode desfazer a importância que uma venda
+ * simultânea acabou de gravar, nem o contrário.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "alerta")
 public class Alerta {
 
