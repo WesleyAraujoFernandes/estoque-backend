@@ -3,6 +3,7 @@ package br.com.estoque.service;
 import br.com.estoque.domain.Fornecedor;
 import br.com.estoque.dto.FornecedorDtos.FornecedorRequest;
 import br.com.estoque.repository.FornecedorRepository;
+import br.com.estoque.repository.MovimentacaoRepository;
 import br.com.estoque.repository.ProdutoRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +16,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -24,6 +27,8 @@ class FornecedorServiceTest {
     private FornecedorRepository fornecedorRepository;
     @Mock
     private ProdutoRepository produtoRepository;
+    @Mock
+    private MovimentacaoRepository movimentacaoRepository;
     @InjectMocks
     private FornecedorService service;
 
@@ -44,5 +49,17 @@ class FornecedorServiceTest {
         var f = service.atualizar(1L, new FornecedorRequest("Bebidas SA", null, null, null, " "));
 
         assertThat(f.nomeContato()).isNull();
+    }
+
+    @Test
+    void comCompraRegistradaSoInativaAoExcluir() {
+        var fornecedor = new Fornecedor("Bebidas SA", null, null, null, null);
+        when(fornecedorRepository.findById(1L)).thenReturn(Optional.of(fornecedor));
+        when(movimentacaoRepository.existsByFornecedorId(1L)).thenReturn(true);
+
+        service.excluir(1L);
+
+        assertThat(fornecedor.isAtivo()).isFalse();
+        verify(fornecedorRepository, never()).delete(any());
     }
 }

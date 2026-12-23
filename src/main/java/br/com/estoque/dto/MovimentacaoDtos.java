@@ -2,6 +2,7 @@ package br.com.estoque.dto;
 
 import br.com.estoque.domain.Movimentacao;
 import br.com.estoque.domain.TipoMovimentacao;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
@@ -38,7 +39,27 @@ public final class MovimentacaoDtos {
             String documento,
 
             @Size(max = 500, message = "Observação deve ter no máximo 500 caracteres")
-            String observacao
+            String observacao,
+
+            /** Opcional, só em ENTRADA e no lugar do custo unitário, que passa a ser calculado. */
+            @Valid
+            CompraRequest compra
+    ) {
+    }
+
+    /** De quem se comprou e quanto se pagou. Atualiza o preço do fornecedor no cadastro do produto. */
+    public record CompraRequest(
+            @NotNull(message = "Fornecedor é obrigatório")
+            Long fornecedorId,
+
+            @NotNull(message = "Preço da embalagem é obrigatório")
+            @Positive(message = "Preço da embalagem deve ser maior que zero")
+            @Digits(integer = 10, fraction = 2, message = "Preço da embalagem inválido")
+            BigDecimal precoEmbalagem,
+
+            @NotNull(message = "Unidades por embalagem é obrigatório")
+            @Positive(message = "Unidades por embalagem deve ser maior que zero")
+            Integer unidadesPorEmbalagem
     ) {
     }
 
@@ -70,15 +91,23 @@ public final class MovimentacaoDtos {
             int saldoAnterior,
             int saldoPosterior,
             BigDecimal custoUnitario,
+            /** Dados da compra; null quando a entrada não é compra. */
+            Long fornecedorId,
+            String fornecedorNome,
+            BigDecimal precoEmbalagem,
+            Integer unidadesPorEmbalagem,
             String documento,
             String observacao,
             OffsetDateTime dataMovimentacao
     ) {
         public static MovimentacaoResponse from(Movimentacao m) {
             var p = m.getProduto();
+            var f = m.getFornecedor();
             return new MovimentacaoResponse(
                     m.getId(), p.getId(), p.getSku(), p.getNome(), m.getTipo(), m.getQuantidade(),
                     m.getSaldoAnterior(), m.getSaldoPosterior(), m.getCustoUnitario(),
+                    f == null ? null : f.getId(), f == null ? null : f.getNome(),
+                    m.getPrecoEmbalagem(), m.getUnidadesPorEmbalagem(),
                     m.getDocumento(), m.getObservacao(), m.getDataMovimentacao());
         }
     }

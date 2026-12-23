@@ -93,10 +93,12 @@ ADMIN, e o sistema sempre mantém pelo menos um ADMIN ativo.
 ## Modelo
 
 - **Categoria**: nome único.
-- **Fornecedor**: CNPJ opcional e único. Ao ser excluído com produtos vinculados, é apenas inativado.
+- **Fornecedor**: CNPJ opcional e único. Ao ser excluído com produtos vinculados ou compras registradas, é apenas inativado.
 - **Produto**: SKU único (gravado em maiúsculas), unidade, preços, estoque mínimo, categoria e fornecedor.
   O saldo (`quantidade`) **nunca** é editado diretamente, somente por movimentações.
 - **Movimentação**: registro imutável com saldo anterior e posterior.
+  Na entrada por compra (`compra`), guarda o fornecedor, a embalagem e o preço pago, que passa a ser o preço
+  dele no cadastro do produto.
   - `ENTRADA`: soma ao saldo. Se `custoUnitario` vier preenchido, atualiza o preço de custo do produto.
   - `SAIDA`: subtrai do saldo. Recusa a saída se o saldo for insuficiente.
   - `AJUSTE`: `quantidade` passa a ser o novo saldo (inventário). O campo `observacao` é obrigatório.

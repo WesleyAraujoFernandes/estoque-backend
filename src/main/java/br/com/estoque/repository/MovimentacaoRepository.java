@@ -19,10 +19,10 @@ import java.util.List;
 public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Long>, JpaSpecificationExecutor<Movimentacao> {
 
     @Override
-    @EntityGraph(attributePaths = {"produto"})
+    @EntityGraph(attributePaths = {"produto", "fornecedor"})
     Page<Movimentacao> findAll(Specification<Movimentacao> spec, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"produto"})
+    @EntityGraph(attributePaths = {"produto", "fornecedor"})
     List<Movimentacao> findByIdIn(Collection<Long> ids);
 
     /** Movimentações do mesmo dia (local), produto e tipo. */
@@ -66,6 +66,8 @@ public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Long
     Page<Grupo> agrupar(@Param("produtoId") Long produtoId, @Param("tipo") String tipo,
                         @Param("inicio") OffsetDateTime inicio, @Param("fim") OffsetDateTime fim,
                         @Param("zona") String zona, Pageable pageable);
+
+    boolean existsByFornecedorId(Long fornecedorId);
 
     boolean existsByProdutoId(Long produtoId);
 
