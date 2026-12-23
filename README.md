@@ -99,6 +99,8 @@ ADMIN, e o sistema sempre mantém pelo menos um ADMIN ativo.
 - **Movimentação**: registro imutável com saldo anterior e posterior.
   Na entrada por compra (`compra`), guarda o fornecedor, a embalagem e o preço pago, que passa a ser o preço
   dele no cadastro do produto.
+  A compra pode ser cancelada (`/cancelar`, ADMIN e GERENTE): fica marcada, sai do relatório de compras, uma
+  `SAIDA` de estorno acerta o saldo, e o custo e o preço do fornecedor voltam se ninguém os mudou depois.
   - `ENTRADA`: soma ao saldo. Se `custoUnitario` vier preenchido, atualiza o preço de custo do produto.
   - `SAIDA`: subtrai do saldo. Recusa a saída se o saldo for insuficiente.
   - `AJUSTE`: `quantidade` passa a ser o novo saldo (inventário). O campo `observacao` é obrigatório.
@@ -127,6 +129,7 @@ A linha do produto é travada (`SELECT ... FOR UPDATE`) durante a movimentação
 | PATCH  | `/api/produtos/{id}/ativar` \| `/inativar` | Ativa ou inativa                                 |
 | GET    | `/api/movimentacoes`                 | Filtros: `produtoId`, `tipo`, `dataInicio`, `dataFim`  |
 | POST   | `/api/movimentacoes`                 | Registra ENTRADA, SAIDA ou AJUSTE                      |
+| POST   | `/api/movimentacoes/{id}/cancelar`   | Cancela uma compra (ADMIN e GERENTE)                   |
 | GET    | `/api/dashboard/resumo`              | Total de produtos, abaixo do mínimo, valor em estoque, movimentações hoje |
 
 Paginação: `?page=0&size=20&sort=nome,asc`. Resposta:

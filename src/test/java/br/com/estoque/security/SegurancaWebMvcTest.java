@@ -296,6 +296,20 @@ class SegurancaWebMvcTest {
     }
 
     @Test
+    void soAdminEGerenteCancelamCompraEComMotivo() throws Exception {
+        mvc.perform(post("/api/movimentacoes/1/cancelar").header(HttpHeaders.AUTHORIZATION, bearer(operador))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Erro\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/movimentacoes/1/cancelar").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/movimentacoes/1/cancelar").header(HttpHeaders.AUTHORIZATION, bearer(gerente))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"Erro\"}"))
+                .andExpect(status().isOk());
+        verify(movimentacaoService).cancelarCompra(1L, "Erro", 2L);
+    }
+
+    @Test
     void operadorNaoVeRelatorios() throws Exception {
         for (String url : List.of("/api/relatorios/vendas?dataInicio=2026-12-01&dataFim=2026-12-31",
                 "/api/relatorios/produtos-vendidos?dataInicio=2026-12-01&dataFim=2026-12-31",

@@ -105,6 +105,12 @@ public class Produto {
 
     /** Quanto um fornecedor cobra: preço da embalagem (null se ainda não se sabe) e unidades nela. */
     public record Oferta(Fornecedor fornecedor, BigDecimal precoEmbalagem, int unidadesPorEmbalagem) {
+
+        public boolean mesmoPreco(Oferta outra) {
+            return outra != null && unidadesPorEmbalagem == outra.unidadesPorEmbalagem
+                    && (precoEmbalagem == null ? outra.precoEmbalagem == null
+                    : outra.precoEmbalagem != null && precoEmbalagem.compareTo(outra.precoEmbalagem) == 0);
+        }
     }
 
     /** Troca a lista de fornecedores pela informada, mantendo a data do preço dos que não mudaram. */
@@ -140,6 +146,22 @@ public class Produto {
             fornecedores.add(pf);
         }
         pf.definirPreco(compra.precoEmbalagem(), compra.unidadesPorEmbalagem());
+    }
+
+    /** Preço do fornecedor no cadastro; null se ele não é deste produto. */
+    public Oferta getOferta(Long fornecedorId) {
+        ProdutoFornecedor pf = doFornecedor(fornecedorId);
+        return pf == null ? null : new Oferta(pf.getFornecedor(), pf.getPrecoEmbalagem(), pf.getUnidadesPorEmbalagem());
+    }
+
+    /** Desfaz o que uma compra mudou: volta ao preço anterior ou, se não havia, tira o fornecedor da lista. */
+    public void restaurarPrecoDoFornecedor(Long fornecedorId, Oferta anterior) {
+        ProdutoFornecedor pf = doFornecedor(fornecedorId);
+        if (anterior == null) {
+            fornecedores.remove(pf);
+        } else {
+            pf.definirPreco(anterior.precoEmbalagem(), anterior.unidadesPorEmbalagem());
+        }
     }
 
     private ProdutoFornecedor doFornecedor(Long fornecedorId) {

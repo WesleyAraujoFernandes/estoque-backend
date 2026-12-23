@@ -123,7 +123,7 @@ public final class RelatorioDtos {
 
     // ---------- Compras ----------
 
-    /** Entradas registradas como compra (com fornecedor), pelo preço pago na época. */
+    /** Entradas registradas como compra (com fornecedor) e não canceladas, pelo preço pago na época. */
     public record ComprasResponse(
             LocalDate dataInicio,
             LocalDate dataFim,
@@ -187,6 +187,7 @@ public final class RelatorioDtos {
             List<ComandaCancelada> comandas,
             List<ItemRetirado> itensRetirados,
             List<AjusteEstoque> ajustes,
+            List<CompraCancelada> compras,
             /** Soma do valor de custo das diferenças negativas dos ajustes (perdas). */
             BigDecimal valorPerdasAjuste
     ) {
@@ -220,6 +221,20 @@ public final class RelatorioDtos {
             BigDecimal valorRetirado,
             String usuario,
             OffsetDateTime quando
+    ) {
+    }
+
+    /** Compra cancelada no período (pela data do cancelamento). */
+    public record CompraCancelada(
+            Long id,
+            OffsetDateTime data,
+            String fornecedor,
+            String produto,
+            int quantidade,
+            BigDecimal total,
+            String motivo,
+            String canceladaPor,
+            OffsetDateTime canceladaEm
     ) {
     }
 
