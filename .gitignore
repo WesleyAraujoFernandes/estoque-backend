@@ -5,3 +5,4 @@ target/
 .DS_Store
 *.log
 keycloak.properties
+/email.properties
