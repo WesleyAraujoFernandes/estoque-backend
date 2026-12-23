@@ -2,6 +2,7 @@ package br.com.estoque.controller;
 
 import br.com.estoque.dto.CategoriaDtos.CategoriaRequest;
 import br.com.estoque.dto.CategoriaDtos.CategoriaResponse;
+import br.com.estoque.security.ConsultaCompartilhada;
 import br.com.estoque.service.CategoriaService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -13,9 +14,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.List;
 
-/**
- * Leitura: qualquer usuário logado. Cadastro, alteração e exclusão: ADMIN e GERENTE.
- */
 @RestController
 @RequestMapping("/api/categorias")
 @Tag(name = "Categorias")
@@ -28,17 +26,19 @@ public class CategoriaController {
     }
 
     @GetMapping
+    @PreAuthorize(ConsultaCompartilhada.CATEGORIAS)
     public List<CategoriaResponse> listar() {
         return service.listar();
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize(ConsultaCompartilhada.CATEGORIAS)
     public CategoriaResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     @PostMapping
+    @PreAuthorize("hasAuthority('CATEGORIAS_INCLUIR')")
     public ResponseEntity<CategoriaResponse> criar(@Valid @RequestBody CategoriaRequest req) {
         CategoriaResponse criada = service.criar(req);
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -46,14 +46,14 @@ public class CategoriaController {
         return ResponseEntity.created(location).body(criada);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('CATEGORIAS_ALTERAR')")
     public CategoriaResponse atualizar(@PathVariable Long id, @Valid @RequestBody CategoriaRequest req) {
         return service.atualizar(id, req);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('CATEGORIAS_EXCLUIR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void excluir(@PathVariable Long id) {
         service.excluir(id);

@@ -15,7 +15,7 @@ body:json {
     "nome": "Operador Teste",
     "email": "operador-{{$timestamp}}@estoque.local",
     "senha": "senha12345",
-    "perfil": "OPERADOR"
+    "perfilId": 3
   }
 }
 
@@ -31,7 +31,7 @@ script:post-response {
 }
 
 docs {
-  Perfis: ADMIN, GERENTE, OPERADOR. Senha: 8 a 72 caracteres.
+  `perfilId`: veja **Listar perfis** (3 é o Operador criado na instalação). Senha: 8 a 72 caracteres.
 
   Não há rota para excluir usuário: cada envio deixa um usuário novo no banco.
 }

@@ -1,6 +1,6 @@
 package br.com.estoque.dto;
 
-import br.com.estoque.domain.Perfil;
+import br.com.estoque.domain.Permissao;
 import br.com.estoque.domain.Usuario;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -8,6 +8,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public final class UsuarioDtos {
 
@@ -29,7 +30,7 @@ public final class UsuarioDtos {
             String senha,
 
             @NotNull(message = "Perfil é obrigatório")
-            Perfil perfil
+            Long perfilId
     ) {
     }
 
@@ -44,7 +45,7 @@ public final class UsuarioDtos {
             String email,
 
             @NotNull(message = "Perfil é obrigatório")
-            Perfil perfil,
+            Long perfilId,
 
             @NotNull(message = "Ativo é obrigatório")
             Boolean ativo
@@ -58,11 +59,22 @@ public final class UsuarioDtos {
     ) {
     }
 
-    public record UsuarioResponse(Long id, String nome, String email, Perfil perfil, boolean ativo,
+    /** @param perfil nome do perfil de acesso */
+    public record UsuarioResponse(Long id, String nome, String email, Long perfilId, String perfil, boolean ativo,
                                   OffsetDateTime criadoEm) {
         public static UsuarioResponse from(Usuario u) {
-            return new UsuarioResponse(u.getId(), u.getNome(), u.getEmail(), u.getPerfil(), u.isAtivo(),
-                    u.getCriadoEm());
+            return new UsuarioResponse(u.getId(), u.getNome(), u.getEmail(), u.getPerfil().getId(),
+                    u.getPerfil().getNome(), u.isAtivo(), u.getCriadoEm());
+        }
+    }
+
+    /** @param permissoes o que o usuário pode fazer, no formato MODULO_ACAO (ex.: PRODUTOS_CONSULTAR) */
+    public record UsuarioLogadoResponse(Long id, String nome, String email, String perfil, boolean admin,
+                                        List<String> permissoes) {
+        public static UsuarioLogadoResponse from(Usuario u) {
+            return new UsuarioLogadoResponse(u.getId(), u.getNome(), u.getEmail(), u.getPerfil().getNome(),
+                    u.getPerfil().isAdmin(),
+                    u.getPerfil().getPermissoes().stream().map(Permissao::codigo).sorted().toList());
         }
     }
 }

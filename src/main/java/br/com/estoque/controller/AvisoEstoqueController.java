@@ -25,15 +25,13 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Avisos de estoque baixo: cada ADMIN/GERENTE configura e confirma os seus.
+ * Avisos de estoque baixo: quem consulta os alertas configura e confirma os seus.
  * A confirmação pelo link da mensagem é pública (o token é a credencial).
  */
 @RestController
 @RequestMapping("/api/avisos-estoque")
 @Tag(name = "Avisos de estoque baixo")
 public class AvisoEstoqueController {
-
-    private static final String PERFIS = "hasAnyRole('ADMIN', 'GERENTE')";
 
     private final AvisoEstoqueService service;
 
@@ -42,19 +40,19 @@ public class AvisoEstoqueController {
     }
 
     @GetMapping("/preferencias")
-    @PreAuthorize(PERFIS)
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     public PreferenciaResponse preferencias(Authentication authentication) {
         return service.preferencias(UsuarioLogado.id(authentication));
     }
 
     @PutMapping("/preferencias")
-    @PreAuthorize(PERFIS)
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     public PreferenciaResponse salvar(@Valid @RequestBody PreferenciaRequest req, Authentication authentication) {
         return service.salvar(UsuarioLogado.id(authentication), req);
     }
 
     @PostMapping("/preferencias/teste")
-    @PreAuthorize(PERFIS)
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @Operation(summary = "Envia agora uma mensagem de teste para o próprio usuário")
     public TesteResponse teste(@RequestParam(defaultValue = "EMAIL") CanalAviso canal,
                                Authentication authentication) {
@@ -62,14 +60,14 @@ public class AvisoEstoqueController {
     }
 
     @GetMapping("/pendente")
-    @PreAuthorize(PERFIS)
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @Operation(summary = "Aviso enviado e ainda não confirmado pelo usuário logado")
     public AvisoPendente pendente(Authentication authentication) {
         return service.pendente(UsuarioLogado.id(authentication));
     }
 
     @PostMapping("/confirmar")
-    @PreAuthorize(PERFIS)
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Confirma o recebimento do aviso (dentro do sistema)")
     public void confirmar(Authentication authentication) {

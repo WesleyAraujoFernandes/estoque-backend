@@ -18,8 +18,8 @@ public class Usuario {
     @Column(nullable = false, length = 150)
     private String email;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "perfil_id", nullable = false)
     private Perfil perfil;
 
     @Column(nullable = false)
@@ -67,7 +67,7 @@ public class Usuario {
     }
 
     public boolean isAdminAtivo() {
-        return ativo && perfil == Perfil.ADMIN;
+        return ativo && perfil.isAdmin();
     }
 
     public Long getId() { return id; }

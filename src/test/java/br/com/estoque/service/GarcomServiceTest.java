@@ -6,7 +6,7 @@ import br.com.estoque.domain.FormaPagamento;
 import br.com.estoque.domain.Garcom;
 import br.com.estoque.domain.GarcomDesconto;
 import br.com.estoque.domain.MotivoDesconto;
-import br.com.estoque.domain.Perfil;
+import br.com.estoque.domain.PerfisTeste;
 import br.com.estoque.domain.Produto;
 import br.com.estoque.domain.StatusComanda;
 import br.com.estoque.domain.Turno;
@@ -57,7 +57,7 @@ class GarcomServiceTest {
     private UsuarioRepository usuarioRepository;
 
     private GarcomService service;
-    private final Usuario gerente = new Usuario("Gerente", "g@estoque.local", Perfil.GERENTE);
+    private final Usuario gerente = new Usuario("Gerente", "g@estoque.local", PerfisTeste.GERENTE);
 
     @BeforeEach
     void setUp() {

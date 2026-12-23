@@ -1,0 +1,15 @@
+meta {
+  name: Listar perfis
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/perfis
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

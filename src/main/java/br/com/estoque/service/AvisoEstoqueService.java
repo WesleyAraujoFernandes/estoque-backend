@@ -3,7 +3,6 @@ package br.com.estoque.service;
 import br.com.estoque.domain.AvisoEstoque;
 import br.com.estoque.domain.CanalAviso;
 import br.com.estoque.domain.ModoAviso;
-import br.com.estoque.domain.Perfil;
 import br.com.estoque.domain.Produto;
 import br.com.estoque.domain.Usuario;
 import br.com.estoque.dto.AvisoEstoqueDtos.AvisoPendente;
@@ -37,7 +36,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Avisos de estoque baixo para ADMIN e GERENTE: configuração de cada usuário, verificação periódica
+ * Avisos de estoque baixo para quem consulta os alertas: configuração de cada usuário, verificação periódica
  * (chamada pelo AgendadorAvisoEstoque), envio e confirmação de recebimento.
  */
 @Service
@@ -45,8 +44,6 @@ public class AvisoEstoqueService {
 
     private static final Logger log = LoggerFactory.getLogger(AvisoEstoqueService.class);
 
-    /** Perfis que podem receber o aviso. */
-    public static final List<Perfil> PERFIS = List.of(Perfil.ADMIN, Perfil.GERENTE);
     /** Canais que o servidor já sabe enviar. */
     public static final Set<CanalAviso> CANAIS_DISPONIVEIS = EnumSet.of(CanalAviso.EMAIL, CanalAviso.WHATSAPP);
     /** Máximo de produtos listados no corpo da mensagem. */
@@ -238,7 +235,7 @@ public class AvisoEstoqueService {
         List<Produto> abaixo = abaixoDoMinimo();
         Set<Long> ids = abaixo.stream().map(Produto::getId).collect(Collectors.toCollection(LinkedHashSet::new));
         int enviados = 0;
-        for (Long usuarioId : avisoRepository.idsComAvisoLigado(PERFIS)) {
+        for (Long usuarioId : avisoRepository.idsComAvisoLigado()) {
             try {
                 if (Boolean.TRUE.equals(transacao.execute(s -> processar(usuarioId, abaixo, ids, agora)))) {
                     enviados++;

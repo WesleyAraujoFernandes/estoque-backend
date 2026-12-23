@@ -24,10 +24,6 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.LocalDate;
 
-/**
- * Leitura e registro de movimentações: qualquer perfil (ADMIN, GERENTE e OPERADOR).
- * Cancelar compras: só ADMIN e GERENTE.
- */
 @RestController
 @RequestMapping("/api/movimentacoes")
 @Tag(name = "Movimentações")
@@ -40,6 +36,7 @@ public class MovimentacaoController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('MOVIMENTACOES_CONSULTAR')")
     @Operation(summary = "Histórico de movimentações (datas no formato AAAA-MM-DD)")
     public PageResponse<MovimentacaoResponse> listar(
             @RequestParam(required = false) Long produtoId,
@@ -51,6 +48,7 @@ public class MovimentacaoController {
     }
 
     @GetMapping("/agrupadas")
+    @PreAuthorize("hasAuthority('MOVIMENTACOES_CONSULTAR')")
     @Operation(summary = "Movimentações somadas por dia, produto e tipo, dos dias mais recentes para os mais antigos")
     public PageResponse<MovimentacaoAgrupadaResponse> agrupadas(
             @RequestParam(required = false) Long produtoId,
@@ -62,12 +60,13 @@ public class MovimentacaoController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('MOVIMENTACOES_CONSULTAR')")
     public MovimentacaoResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE', 'OPERADOR')")
     @PostMapping
+    @PreAuthorize("hasAuthority('MOVIMENTACOES_INCLUIR')")
     @Operation(summary = "Registra ENTRADA, SAIDA ou AJUSTE (no ajuste, 'quantidade' é o novo saldo)")
     public ResponseEntity<MovimentacaoResponse> movimentar(@Valid @RequestBody MovimentacaoRequest req) {
         MovimentacaoResponse mov = service.movimentar(req);
@@ -76,8 +75,8 @@ public class MovimentacaoController {
         return ResponseEntity.created(location).body(mov);
     }
 
-    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     @PostMapping("/{id}/cancelar")
+    @PreAuthorize("hasAuthority('MOVIMENTACOES_EXCLUIR')")
     @Operation(summary = "Cancela uma compra: tira os itens do estoque e desfaz o custo e o preço do fornecedor")
     public CancelamentoCompraResponse cancelarCompra(@PathVariable Long id,
             @Valid @RequestBody CancelarCompraRequest req, Authentication auth) {

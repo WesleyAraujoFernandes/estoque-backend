@@ -1,0 +1,37 @@
+meta {
+  name: Criar perfil
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/perfis
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nome": "Caixa {{$timestamp}}",
+    "descricao": "Atende e recebe",
+    "permissoes": {
+      "COMANDAS": ["CONSULTAR", "INCLUIR", "ALTERAR"],
+      "PRODUTOS": ["CONSULTAR"]
+    }
+  }
+}
+
+assert {
+  res.status: eq 201
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("perfilTesteId", res.body.id);
+    bru.setVar("perfilTesteNome", res.body.nome);
+  }
+}
+
+docs {
+  Módulo que não aparece em `permissoes` fica sem acesso. Incluir, alterar e excluir exigem CONSULTAR.
+}

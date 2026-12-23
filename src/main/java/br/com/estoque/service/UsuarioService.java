@@ -4,10 +4,12 @@ import br.com.estoque.domain.Perfil;
 import br.com.estoque.domain.Usuario;
 import br.com.estoque.dto.UsuarioDtos.UsuarioAtualizacaoRequest;
 import br.com.estoque.dto.UsuarioDtos.UsuarioCriacaoRequest;
+import br.com.estoque.dto.UsuarioDtos.UsuarioLogadoResponse;
 import br.com.estoque.dto.UsuarioDtos.UsuarioResponse;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
 import br.com.estoque.exception.RegraNegocioException;
+import br.com.estoque.repository.PerfilRepository;
 import br.com.estoque.repository.UsuarioRepository;
 import br.com.estoque.security.KeycloakUsuarios;
 import org.springframework.data.domain.Sort;
@@ -21,10 +23,13 @@ import java.util.List;
 public class UsuarioService {
 
     private final UsuarioRepository repository;
+    private final PerfilRepository perfilRepository;
     private final KeycloakUsuarios keycloak;
 
-    public UsuarioService(UsuarioRepository repository, KeycloakUsuarios keycloak) {
+    public UsuarioService(UsuarioRepository repository, PerfilRepository perfilRepository,
+                          KeycloakUsuarios keycloak) {
         this.repository = repository;
+        this.perfilRepository = perfilRepository;
         this.keycloak = keycloak;
     }
 
@@ -36,6 +41,10 @@ public class UsuarioService {
         return UsuarioResponse.from(obter(id));
     }
 
+    public UsuarioLogadoResponse logado(Long id) {
+        return UsuarioLogadoResponse.from(obter(id));
+    }
+
     /** A senha é provisória: o Keycloak pede a troca no primeiro acesso. */
     @Transactional
     public UsuarioResponse criar(UsuarioCriacaoRequest req) {
@@ -43,7 +52,7 @@ public class UsuarioService {
         if (repository.existsByEmailIgnoreCase(email)) {
             throw new ConflitoException("Já existe um usuário com o e-mail '" + email + "'");
         }
-        Usuario usuario = new Usuario(req.nome().trim(), email, req.perfil());
+        Usuario usuario = new Usuario(req.nome().trim(), email, perfil(req.perfilId()));
         // Grava antes, para um erro do banco aparecer sem ter criado nada no Keycloak
         repository.saveAndFlush(usuario);
         String keycloakId = keycloak.criar(usuario.getNome(), email, true, req.senha());
@@ -59,7 +68,7 @@ public class UsuarioService {
 
     /**
      * @param idLogado quem está fazendo a alteração: ninguém pode inativar a si mesmo
-     *                 nem tirar o próprio perfil de ADMIN.
+     *                 nem tirar o próprio perfil de administrador.
      */
     @Transactional
     public UsuarioResponse atualizar(Long id, UsuarioAtualizacaoRequest req, Long idLogado) {
@@ -68,15 +77,17 @@ public class UsuarioService {
         if (repository.existsByEmailIgnoreCaseAndIdNot(email, id)) {
             throw new ConflitoException("Já existe um usuário com o e-mail '" + email + "'");
         }
-        boolean continuaAdminAtivo = req.ativo() && req.perfil() == Perfil.ADMIN;
+        Perfil perfil = perfil(req.perfilId());
+        boolean continuaAdminAtivo = req.ativo() && perfil.isAdmin();
         if (id.equals(idLogado) && !continuaAdminAtivo) {
-            throw new RegraNegocioException("Você não pode inativar a si mesmo nem remover o próprio perfil de ADMIN");
+            throw new RegraNegocioException(
+                    "Você não pode inativar a si mesmo nem remover o próprio perfil de administrador");
         }
         if (usuario.isAdminAtivo() && !continuaAdminAtivo
-                && repository.countByPerfilAndAtivoTrue(Perfil.ADMIN) <= 1) {
-            throw new RegraNegocioException("O sistema precisa de pelo menos um ADMIN ativo");
+                && repository.countByPerfilAdminTrueAndAtivoTrue() <= 1) {
+            throw new RegraNegocioException("O sistema precisa de pelo menos um administrador ativo");
         }
-        usuario.atualizar(req.nome().trim(), email, req.perfil(), req.ativo());
+        usuario.atualizar(req.nome().trim(), email, perfil, req.ativo());
         repository.saveAndFlush(usuario);
         // Se o Keycloak falhar, a alteração no banco é desfeita
         if (usuario.getKeycloakId() != null) {
@@ -96,6 +107,10 @@ public class UsuarioService {
 
     Usuario obter(Long id) {
         return repository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Usuário", id));
+    }
+
+    private Perfil perfil(Long id) {
+        return perfilRepository.findById(id).orElseThrow(() -> new RecursoNaoEncontradoException("Perfil", id));
     }
 
     private static String normalizarEmail(String email) {
