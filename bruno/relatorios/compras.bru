@@ -1,0 +1,24 @@
+meta {
+  name: Compras
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/relatorios/compras?dataInicio={{dataInicio}}&dataFim={{dataFim}}
+  body: none
+  auth: inherit
+}
+
+params:query {
+  dataInicio: {{dataInicio}}
+  dataFim: {{dataFim}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Só entradas registradas como compra. `fornecedorId` (opcional) filtra por fornecedor.
+}

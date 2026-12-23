@@ -300,6 +300,7 @@ class SegurancaWebMvcTest {
         for (String url : List.of("/api/relatorios/vendas?dataInicio=2026-12-01&dataFim=2026-12-31",
                 "/api/relatorios/produtos-vendidos?dataInicio=2026-12-01&dataFim=2026-12-31",
                 "/api/relatorios/estoque",
+                "/api/relatorios/compras?dataInicio=2026-12-01&dataFim=2026-12-31",
                 "/api/relatorios/cancelamentos?dataInicio=2026-12-01&dataFim=2026-12-31")) {
             mvc.perform(get(url).header(HttpHeaders.AUTHORIZATION, bearer(operador)))
                     .andExpect(status().isForbidden());

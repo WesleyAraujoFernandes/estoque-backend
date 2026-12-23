@@ -6,6 +6,11 @@ import br.com.estoque.domain.UnidadeMedida;
 import br.com.estoque.dto.RelatorioDtos.AjusteEstoque;
 import br.com.estoque.dto.RelatorioDtos.CancelamentosResponse;
 import br.com.estoque.dto.RelatorioDtos.ComandaCancelada;
+import br.com.estoque.dto.RelatorioDtos.CompraItem;
+import br.com.estoque.dto.RelatorioDtos.CompraPorDia;
+import br.com.estoque.dto.RelatorioDtos.CompraPorFornecedor;
+import br.com.estoque.dto.RelatorioDtos.CompraPorProduto;
+import br.com.estoque.dto.RelatorioDtos.ComprasResponse;
 import br.com.estoque.dto.RelatorioDtos.EstoqueResponse;
 import br.com.estoque.dto.RelatorioDtos.ItemRetirado;
 import br.com.estoque.dto.RelatorioDtos.PosicaoEstoque;
@@ -32,10 +37,12 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Relatórios gerenciais (só leitura, consultas agregadas direto no banco).
@@ -211,6 +218,100 @@ public class RelatorioService {
                 soma(itens.stream().map(PosicaoEstoque::valorCusto).toList()),
                 soma(itens.stream().map(PosicaoEstoque::valorVenda).toList()),
                 itens);
+    }
+
+    // ---------- Compras ----------
+
+    /** Com fornecedor, a variação de preço compara só as compras feitas dele. */
+    public ComprasResponse compras(LocalDate inicio, LocalDate fim, Long fornecedorId) {
+        var p = periodo(inicio, fim).addValue("fornecedor", fornecedorId);
+        List<CompraItem> itens = jdbc.query("""
+                SELECT m.id, m.data_movimentacao, f.id AS fornecedor_id, f.nome AS fornecedor,
+                       pr.id AS produto_id, pr.sku, pr.nome AS produto, pr.unidade,
+                       m.quantidade, m.preco_embalagem, m.unidades_por_embalagem, m.documento
+                FROM movimentacao m
+                JOIN fornecedor f ON f.id = m.fornecedor_id
+                JOIN produto pr ON pr.id = m.produto_id
+                WHERE m.data_movimentacao >= :ini AND m.data_movimentacao < :fim
+                  AND (CAST(:fornecedor AS BIGINT) IS NULL OR f.id = :fornecedor)
+                ORDER BY m.data_movimentacao DESC, m.id DESC
+                """, p, (rs, n) -> {
+            int quantidade = rs.getInt("quantidade");
+            BigDecimal preco = rs.getBigDecimal("preco_embalagem");
+            int unidades = rs.getInt("unidades_por_embalagem");
+            return new CompraItem(rs.getLong("id"), data(rs, "data_movimentacao"),
+                    rs.getLong("fornecedor_id"), rs.getString("fornecedor"),
+                    rs.getLong("produto_id"), rs.getString("sku"), rs.getString("produto"),
+                    UnidadeMedida.valueOf(rs.getString("unidade")), quantidade, preco, unidades,
+                    porUnidade(preco, unidades),
+                    // A quantidade sempre fecha embalagens inteiras
+                    dinheiro(preco.multiply(BigDecimal.valueOf(quantidade / unidades))),
+                    rs.getString("documento"));
+        });
+
+        Map<Long, BigDecimal> anteriores = new HashMap<>();
+        jdbc.query("""
+                SELECT DISTINCT ON (produto_id) produto_id, preco_embalagem, unidades_por_embalagem
+                FROM movimentacao
+                WHERE fornecedor_id IS NOT NULL AND data_movimentacao < :ini
+                  AND (CAST(:fornecedor AS BIGINT) IS NULL OR fornecedor_id = :fornecedor)
+                ORDER BY produto_id, data_movimentacao DESC, id DESC
+                """, p, rs -> {
+            anteriores.put(rs.getLong("produto_id"),
+                    porUnidade(rs.getBigDecimal("preco_embalagem"), rs.getInt("unidades_por_embalagem")));
+        });
+        return resumirCompras(inicio, fim, itens, anteriores, zona);
+    }
+
+    /** Itens da compra mais recente para a mais antiga; anteriores = preço por unidade antes do período. */
+    static ComprasResponse resumirCompras(LocalDate inicio, LocalDate fim, List<CompraItem> itens,
+            Map<Long, BigDecimal> anteriores, ZoneId zona) {
+        List<CompraPorFornecedor> porFornecedor = itens.stream()
+                .collect(Collectors.groupingBy(CompraItem::fornecedorId)).values().stream()
+                .map(l -> new CompraPorFornecedor(l.getFirst().fornecedorId(), l.getFirst().fornecedor(),
+                        l.size(), totalCompras(l)))
+                .sorted(Comparator.comparing(CompraPorFornecedor::total).reversed()
+                        .thenComparing(CompraPorFornecedor::nome, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        List<CompraPorProduto> porProduto = itens.stream()
+                .collect(Collectors.groupingBy(CompraItem::produtoId)).values().stream()
+                .map(l -> porProduto(l, anteriores.get(l.getFirst().produtoId())))
+                .sorted(Comparator.comparing(CompraPorProduto::total).reversed()
+                        .thenComparing(CompraPorProduto::nome, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        Map<LocalDate, List<CompraItem>> dias = itens.stream()
+                .collect(Collectors.groupingBy(i -> i.data().atZoneSameInstant(zona).toLocalDate()));
+        List<CompraPorDia> porDia = inicio.datesUntil(fim.plusDays(1))
+                .map(d -> {
+                    List<CompraItem> l = dias.getOrDefault(d, List.of());
+                    return new CompraPorDia(d, l.size(), totalCompras(l));
+                })
+                .toList();
+
+        return new ComprasResponse(inicio, fim, totalCompras(itens), porFornecedor, porProduto, porDia, itens);
+    }
+
+    private static CompraPorProduto porProduto(List<CompraItem> compras, BigDecimal antesDoPeriodo) {
+        CompraItem ultima = compras.getFirst();
+        long quantidade = compras.stream().mapToLong(CompraItem::quantidade).sum();
+        BigDecimal total = totalCompras(compras);
+        BigDecimal anterior = antesDoPeriodo != null ? antesDoPeriodo
+                : compras.size() > 1 ? compras.getLast().precoUnitario() : null;
+        return new CompraPorProduto(ultima.produtoId(), ultima.sku(), ultima.produto(), ultima.unidade(),
+                compras.size(), quantidade, total,
+                total.divide(BigDecimal.valueOf(quantidade), 4, RoundingMode.HALF_UP),
+                anterior, ultima.precoUnitario(),
+                anterior == null ? null : percentual(ultima.precoUnitario().subtract(anterior), anterior));
+    }
+
+    private static BigDecimal totalCompras(List<CompraItem> itens) {
+        return soma(itens.stream().map(CompraItem::total).toList());
+    }
+
+    private static BigDecimal porUnidade(BigDecimal precoEmbalagem, int unidades) {
+        return precoEmbalagem.divide(BigDecimal.valueOf(unidades), 4, RoundingMode.HALF_UP);
     }
 
     // ---------- Cancelamentos e ajustes ----------
