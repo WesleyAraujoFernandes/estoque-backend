@@ -1,6 +1,7 @@
 package br.com.estoque.controller;
 
 import br.com.estoque.dto.RelatorioDtos.CancelamentosResponse;
+import br.com.estoque.dto.RelatorioDtos.ComprasResponse;
 import br.com.estoque.dto.RelatorioDtos.EstoqueResponse;
 import br.com.estoque.dto.RelatorioDtos.ProdutosVendidosResponse;
 import br.com.estoque.dto.RelatorioDtos.VendasResponse;
@@ -51,6 +52,15 @@ public class RelatorioController {
             @RequestParam(required = false) Long categoriaId,
             @RequestParam(defaultValue = "false") boolean somenteAbaixoDoMinimo) {
         return service.estoque(categoriaId, somenteAbaixoDoMinimo);
+    }
+
+    @GetMapping("/compras")
+    @Operation(summary = "Compras do período: gasto por fornecedor e por dia, e variação do preço de cada produto")
+    public ComprasResponse compras(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim,
+            @RequestParam(required = false) Long fornecedorId) {
+        return service.compras(dataInicio, dataFim, fornecedorId);
     }
 
     @GetMapping("/cancelamentos")

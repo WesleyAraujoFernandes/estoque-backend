@@ -121,6 +121,64 @@ public final class RelatorioDtos {
     ) {
     }
 
+    // ---------- Compras ----------
+
+    /** Entradas registradas como compra (com fornecedor), pelo preço pago na época. */
+    public record ComprasResponse(
+            LocalDate dataInicio,
+            LocalDate dataFim,
+            BigDecimal total,
+            List<CompraPorFornecedor> porFornecedor,
+            List<CompraPorProduto> porProduto,
+            /** Um registro por dia do período, inclusive os sem compra. */
+            List<CompraPorDia> porDia,
+            /** Mais recentes primeiro. */
+            List<CompraItem> itens
+    ) {
+    }
+
+    public record CompraPorFornecedor(Long fornecedorId, String nome, long compras, BigDecimal total) {
+    }
+
+    public record CompraPorDia(LocalDate data, long compras, BigDecimal total) {
+    }
+
+    /** Preços por unidade, com 4 casas: embalagens de tamanhos diferentes diferem em frações de centavo. */
+    public record CompraPorProduto(
+            Long produtoId,
+            String sku,
+            String nome,
+            UnidadeMedida unidade,
+            long compras,
+            long quantidade,
+            BigDecimal total,
+            BigDecimal precoMedio,
+            /** Última compra antes do período ou, se não houve, a primeira dele. Null se só há uma compra. */
+            BigDecimal precoAnterior,
+            BigDecimal precoAtual,
+            /** Do anterior para o atual, em %; null sem preço anterior. */
+            BigDecimal variacaoPercentual
+    ) {
+    }
+
+    public record CompraItem(
+            Long id,
+            OffsetDateTime data,
+            Long fornecedorId,
+            String fornecedor,
+            Long produtoId,
+            String sku,
+            String produto,
+            UnidadeMedida unidade,
+            int quantidade,
+            BigDecimal precoEmbalagem,
+            int unidadesPorEmbalagem,
+            BigDecimal precoUnitario,
+            BigDecimal total,
+            String documento
+    ) {
+    }
+
     // ---------- Cancelamentos e ajustes ----------
 
     public record CancelamentosResponse(
