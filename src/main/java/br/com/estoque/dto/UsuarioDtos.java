@@ -58,7 +58,6 @@ public final class UsuarioDtos {
     ) {
     }
 
-    /** Nunca expõe o hash da senha. */
     public record UsuarioResponse(Long id, String nome, String email, Perfil perfil, boolean ativo,
                                   OffsetDateTime criadoEm) {
         public static UsuarioResponse from(Usuario u) {

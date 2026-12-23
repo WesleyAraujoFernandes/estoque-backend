@@ -1,31 +1,13 @@
 ### Exemplos de chamadas (IntelliJ HTTP Client / extensão REST Client do VS Code)
 @base = http://localhost:8080/api
 
-### Login (rode primeiro e copie o "token" da resposta para a variável abaixo)
-POST {{base}}/auth/login
-Content-Type: application/json
-
-{
-  "email": "admin@estoque.local",
-  "senha": "admin123"
-}
-
-###
+### Token: entre pelo Swagger (http://localhost:8080/swagger-ui.html, botão Authorize), execute uma rota e
+### copie o valor depois de "Bearer" no comando curl mostrado. Vale 5 minutos.
 @token = COLE_O_TOKEN_AQUI
 
 ### Usuário logado
 GET {{base}}/auth/me
 Authorization: Bearer {{token}}
-
-### Trocar a própria senha
-PATCH {{base}}/auth/senha
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "senhaAtual": "admin123",
-  "novaSenha": "UmaSenhaForte#2026"
-}
 
 ### Criar usuário (somente ADMIN)
 POST {{base}}/usuarios

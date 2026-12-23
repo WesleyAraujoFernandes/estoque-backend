@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * Ao subir, leva para o Keycloak os usuários que ainda não estão lá. O administrador inicial
  * recebe app.admin.senha como senha provisória; os demais ficam sem senha até um ADMIN definir
- * uma na tela de usuários (o hash antigo não pode ser convertido).
+ * uma na tela de usuários.
  * Sem o Keycloak no ar, a API sobe assim mesmo e tenta de novo a cada minuto.
  */
 @Component

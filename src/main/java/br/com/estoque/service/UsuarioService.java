@@ -11,7 +11,6 @@ import br.com.estoque.exception.RegraNegocioException;
 import br.com.estoque.repository.UsuarioRepository;
 import br.com.estoque.security.KeycloakUsuarios;
 import org.springframework.data.domain.Sort;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,13 +21,10 @@ import java.util.List;
 public class UsuarioService {
 
     private final UsuarioRepository repository;
-    private final PasswordEncoder passwordEncoder;
     private final KeycloakUsuarios keycloak;
 
-    public UsuarioService(UsuarioRepository repository, PasswordEncoder passwordEncoder,
-            KeycloakUsuarios keycloak) {
+    public UsuarioService(UsuarioRepository repository, KeycloakUsuarios keycloak) {
         this.repository = repository;
-        this.passwordEncoder = passwordEncoder;
         this.keycloak = keycloak;
     }
 
@@ -47,7 +43,7 @@ public class UsuarioService {
         if (repository.existsByEmailIgnoreCase(email)) {
             throw new ConflitoException("Já existe um usuário com o e-mail '" + email + "'");
         }
-        Usuario usuario = new Usuario(req.nome().trim(), email, passwordEncoder.encode(req.senha()), req.perfil());
+        Usuario usuario = new Usuario(req.nome().trim(), email, req.perfil());
         // Grava antes, para um erro do banco aparecer sem ter criado nada no Keycloak
         repository.saveAndFlush(usuario);
         String keycloakId = keycloak.criar(usuario.getNome(), email, true, req.senha());
@@ -90,23 +86,12 @@ public class UsuarioService {
     }
 
     /** Usado pelo ADMIN: define uma senha provisória, que o usuário troca no próximo acesso. */
-    @Transactional
     public void redefinirSenha(Long id, String novaSenha) {
         Usuario usuario = obter(id);
-        usuario.alterarSenha(passwordEncoder.encode(novaSenha));
-        if (usuario.getKeycloakId() != null) {
-            keycloak.redefinirSenha(usuario.getKeycloakId(), novaSenha);
+        if (usuario.getKeycloakId() == null) {
+            throw new RegraNegocioException("Este usuário ainda não foi levado para o Keycloak. Tente de novo em 1 minuto");
         }
-    }
-
-    /** Senha do login antigo. No Keycloak, o próprio usuário troca a senha por lá. */
-    @Transactional
-    public void alterarMinhaSenha(Long idLogado, String senhaAtual, String novaSenha) {
-        Usuario usuario = obter(idLogado);
-        if (!passwordEncoder.matches(senhaAtual, usuario.getSenha())) {
-            throw new RegraNegocioException("Senha atual incorreta");
-        }
-        usuario.alterarSenha(passwordEncoder.encode(novaSenha));
+        keycloak.redefinirSenha(usuario.getKeycloakId(), novaSenha);
     }
 
     Usuario obter(Long id) {

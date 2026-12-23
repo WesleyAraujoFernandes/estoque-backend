@@ -77,7 +77,7 @@ class ComandaTest {
 
     @Test
     void botoesMaisEMenosAlteramAQuantidadeERegistramQuemMudou() {
-        Usuario ana = new Usuario("Ana", "ana@x.com", "hash", Perfil.OPERADOR);
+        Usuario ana = new Usuario("Ana", "ana@x.com", Perfil.OPERADOR);
         ComandaItem item = comanda.lancarItem(pao, 3, null, null);
         ReflectionTestUtils.setField(item, "id", 5L);
 

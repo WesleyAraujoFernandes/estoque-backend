@@ -14,8 +14,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.security.crypto.factory.PasswordEncoderFactories;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.Optional;
@@ -37,19 +35,18 @@ class UsuarioServiceTest {
     @Mock
     private KeycloakUsuarios keycloak;
 
-    private final PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
     private UsuarioService service;
     private Usuario admin;
 
     @BeforeEach
     void setUp() {
-        service = new UsuarioService(repository, encoder, keycloak);
-        admin = new Usuario("Admin", "admin@estoque.local", encoder.encode("senha-atual"), Perfil.ADMIN);
+        service = new UsuarioService(repository, keycloak);
+        admin = new Usuario("Admin", "admin@estoque.local", Perfil.ADMIN);
         ReflectionTestUtils.setField(admin, "id", 1L);
     }
 
     @Test
-    void criaComSenhaCriptografadaEEmailMinusculo() {
+    void criaNoKeycloakComEmailMinusculo() {
         when(keycloak.criar("Ana", "ana@estoque.local", true, "12345678")).thenReturn("kc-ana");
         var resp = service.criar(new UsuarioCriacaoRequest("Ana", " Ana@Estoque.Local ", "12345678", Perfil.OPERADOR));
         assertThat(resp.email()).isEqualTo("ana@estoque.local");
@@ -69,7 +66,7 @@ class UsuarioServiceTest {
 
     @Test
     void levaAlteracaoESenhaParaOKeycloak() {
-        Usuario ana = new Usuario("Ana", "ana@estoque.local", "x", Perfil.OPERADOR);
+        Usuario ana = new Usuario("Ana", "ana@estoque.local", Perfil.OPERADOR);
         ana.vincularKeycloak("kc-ana");
         when(repository.findById(2L)).thenReturn(Optional.of(ana));
 
@@ -107,12 +104,8 @@ class UsuarioServiceTest {
     }
 
     @Test
-    void trocaDeSenhaExigeASenhaAtual() {
+    void naoRedefineSenhaDeQuemAindaNaoTemVinculo() {
         when(repository.findById(1L)).thenReturn(Optional.of(admin));
-        assertThatThrownBy(() -> service.alterarMinhaSenha(1L, "errada", "nova-senha-123"))
-                .isInstanceOf(RegraNegocioException.class);
-
-        service.alterarMinhaSenha(1L, "senha-atual", "nova-senha-123");
-        assertThat(encoder.matches("nova-senha-123", admin.getSenha())).isTrue();
+        assertThatThrownBy(() -> service.redefinirSenha(1L, "provisoria-1")).isInstanceOf(RegraNegocioException.class);
     }
 }

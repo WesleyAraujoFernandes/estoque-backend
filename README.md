@@ -30,8 +30,6 @@ Testes: `mvn test`
 | `DB_PASSWORD`  | `estoque`                                  |
 | `CORS_ORIGINS` | `http://localhost:4200` (vírgula separa)   |
 | `PORT`         | `8080`                                     |
-| `JWT_SECRET`   | chave de desenvolvimento (**troque em produção**, mín. 32 caracteres) |
-| `JWT_EXPIRACAO_MINUTOS` | `480` (8 horas)                   |
 | `ADMIN_EMAIL`  | `admin@estoque.local`                      |
 | `KEYCLOAK_URL` | `http://localhost:8091`                    |
 | `KEYCLOAK_REALM` | `estoque-realm`                          |
@@ -67,10 +65,13 @@ Para ligar o "Esqueci minha senha", execute-o com `MAIL_HOST`, `MAIL_USERNAME` e
 Ao subir, a API leva para o Keycloak os usuários que ainda não estão lá. O administrador entra com `ADMIN_EMAIL` e
 `ADMIN_SENHA` e cria outra senha no primeiro acesso; os demais dependem de um ADMIN definir uma senha provisória.
 
-### Login antigo (transição)
+### Testar a API
 
-`POST /api/auth/login` (e-mail e senha, token próprio de 8 horas) ainda funciona e é usado pelas coleções Bruno e
-Postman. Será removido depois que o login pelo Keycloak estiver validado.
+Swagger, Bruno e Postman entram pelo Keycloak com o cliente `estoque-testes`:
+
+- **Swagger:** botão **Authorize**, sem preencher `client_secret`.
+- **Bruno (VS Code):** a primeira requisição abre o login no navegador.
+- **Postman:** aba **Authorization** da coleção, **Get New Access Token**.
 
 ### Perfis
 
@@ -105,9 +106,7 @@ A linha do produto é travada (`SELECT ... FOR UPDATE`) durante a movimentação
 
 | Método | Rota                                 | Descrição                                              |
 |--------|--------------------------------------|--------------------------------------------------------|
-| POST   | `/api/auth/login`                    | Login antigo (público), em transição                   |
 | GET    | `/api/auth/me`                       | Dados do usuário logado                                |
-| PATCH  | `/api/auth/senha`                    | Troca a própria senha (`senhaAtual`, `novaSenha`)      |
 | GET    | `/api/usuarios`                      | Lista usuários (ADMIN)                                 |
 | GET/POST/PUT | `/api/usuarios/{id}`           | Detalhe, cria e atualiza nome, e-mail, perfil e ativo (ADMIN) |
 | PATCH  | `/api/usuarios/{id}/senha`           | Define nova senha para o usuário (ADMIN)               |
@@ -143,7 +142,7 @@ Erros seguem a RFC 9457 (`application/problem+json`). Erros de validação traze
 | Status | Quando                                                   |
 |--------|----------------------------------------------------------|
 | 400    | Validação ou JSON inválido                               |
-| 401    | Sem token, token inválido/expirado, login errado ou usuário inativo |
+| 401    | Sem token, token inválido/expirado ou usuário inativo |
 | 403    | O perfil do usuário não permite a operação               |
 | 404    | Registro não encontrado                                  |
 | 409    | Duplicidade (SKU, CNPJ, nome) ou edição concorrente      |

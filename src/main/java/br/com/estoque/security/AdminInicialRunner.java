@@ -9,14 +9,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Na primeira subida (tabela de usuários vazia) cria um ADMIN com os dados de
- * app.admin.*,
- * para que seja possível fazer o primeiro login e cadastrar os demais usuários.
+ * app.admin.*
+ * (a senha provisória é dada pelo VinculoKeycloakRunner), para que seja possível fazer o primeiro login e cadastrar os demais usuários.
  */
 @Component
 @Order(10) // antes do VinculoKeycloakRunner
@@ -25,20 +24,15 @@ public class AdminInicialRunner implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(AdminInicialRunner.class);
 
     private final UsuarioRepository repository;
-    private final PasswordEncoder passwordEncoder;
     private final String nome;
     private final String email;
-    private final String senha;
 
-    public AdminInicialRunner(UsuarioRepository repository, PasswordEncoder passwordEncoder,
+    public AdminInicialRunner(UsuarioRepository repository,
             @Value("${app.admin.nome}") String nome,
-            @Value("${app.admin.email}") String email,
-            @Value("${app.admin.senha}") String senha) {
+            @Value("${app.admin.email}") String email) {
         this.repository = repository;
-        this.passwordEncoder = passwordEncoder;
         this.nome = nome;
         this.email = email;
-        this.senha = senha;
     }
 
     @Override
@@ -47,8 +41,8 @@ public class AdminInicialRunner implements ApplicationRunner {
         if (repository.count() > 0) {
             return;
         }
-        repository.save(new Usuario(nome, email.trim().toLowerCase(), passwordEncoder.encode(senha), Perfil.ADMIN));
-        log.warn("Nenhum usuário encontrado: criado o administrador '{}'. Troque a senha após o primeiro login.",
+        repository.save(new Usuario(nome, email.trim().toLowerCase(), Perfil.ADMIN));
+        log.warn("Nenhum usuário encontrado: criado o administrador '{}'. No primeiro acesso, o Keycloak pede a troca da senha.",
                 email);
     }
 }

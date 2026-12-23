@@ -176,7 +176,7 @@ async function configurarClientes(escopoId) {
     name: 'StockOnYou (Swagger, Bruno e Postman)',
     redirectUris: [
       `${API}/swagger-ui/oauth2-redirect.html`,
-      `${API}/callback`,
+      'https://oauth.usebruno.com/vscode/callback',
       'https://oauth.pstmn.io/v1/callback',
     ],
     webOrigins: [API],

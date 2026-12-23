@@ -1,9 +1,28 @@
 auth {
-  mode: bearer
+  mode: oauth2
 }
 
-auth:bearer {
-  token: {{token}}
+auth:oauth2 {
+  grant_type: authorization_code
+  callback_url: https://oauth.usebruno.com/vscode/callback
+  authorization_url: {{keycloakUrl}}/auth
+  access_token_url: {{keycloakUrl}}/token
+  refresh_token_url: {{keycloakUrl}}/token
+  client_id: estoque-testes
+  client_secret: 
+  scope: openid
+  state: 
+  pkce: true
+  credentials_placement: body
+  credentials_id: credentials
+  token_placement: header
+  token_header_prefix: Bearer
+  auto_fetch_token: true
+  auto_refresh_token: true
+}
+
+vars:pre-request {
+  keycloakUrl: http://localhost:8091/realms/estoque-realm/protocol/openid-connect
 }
 
 script:pre-request {
@@ -22,7 +41,7 @@ docs {
   # Estoque Backend API
 
   1. Selecione o ambiente **Local**.
-  2. Rode **Autenticação > Login**. O token fica em memória e as demais requisições o usam.
+  2. Na primeira requisição, o navegador abre a página do Keycloak: entre com o seu usuário e volte ao VS Code. O token é renovado sozinho.
   3. As requisições "Criar" guardam o id retornado, usado pelas de buscar, alterar e excluir da mesma pasta.
 
   Para usar um registro que já existe, preencha o id no ambiente **Local**. O valor guardado por uma requisição "Criar" tem prioridade sobre o do ambiente até o VS Code ser reaberto.
