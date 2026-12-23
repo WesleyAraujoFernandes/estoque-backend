@@ -44,7 +44,9 @@ public class KeycloakUsuarios {
     public KeycloakUsuarios(KeycloakProperties config) {
         this.config = config;
         var fabrica = new JdkClientHttpRequestFactory(
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build());
+                // HTTP/1.1: a tentativa de mudar para HTTP/2 sem TLS pode travar no Keycloak
+                HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
+                        .connectTimeout(Duration.ofSeconds(5)).build());
         fabrica.setReadTimeout(Duration.ofSeconds(10));
         this.http = RestClient.builder().requestFactory(fabrica).build();
     }

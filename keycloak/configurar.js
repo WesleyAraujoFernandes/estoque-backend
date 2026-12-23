@@ -16,7 +16,7 @@ const REALM = env.KEYCLOAK_REALM || 'estoque-realm';
 const CONTEINER = env.KEYCLOAK_CONTAINER || 'keycloak-estoque';
 const FRONTEND = (env.FRONTEND_URL || 'http://localhost:4200').replace(/\/$/, '');
 const API = (env.API_URL || 'http://localhost:8080').replace(/\/$/, '');
-const ARQUIVO_CHAVE = path.join(__dirname, '..', 'keycloak.properties');
+const ARQUIVO_CHAVE = env.KEYCLOAK_ARQUIVO_CHAVE || path.join(__dirname, '..', 'keycloak.properties');
 
 const CLIENTE_FRONTEND = 'estoque-app';
 const CLIENTE_TESTES = 'estoque-testes';
@@ -55,6 +55,16 @@ async function entrar() {
 }
 
 async function configurarRealm() {
+  const existe = await fetch(`${URL_KC}/admin/realms/${REALM}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (existe.status === 404) {
+    const resp = await fetch(`${URL_KC}/admin/realms`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ realm: REALM, enabled: true }),
+    });
+    if (!resp.ok) throw new Error(`Criação do realm: HTTP ${resp.status} ${await resp.text()}`);
+    await entrar(); // o token anterior não vale para o realm novo
+  }
   await chamar('PUT', '', {
     displayName: 'StockOnYou',
     internationalizationEnabled: true,

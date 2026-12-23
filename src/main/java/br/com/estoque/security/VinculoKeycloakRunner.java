@@ -9,13 +9,16 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
+import java.util.concurrent.TimeUnit;
 
 /**
  * Ao subir, leva para o Keycloak os usuários que ainda não estão lá. O administrador inicial
  * recebe app.admin.senha como senha provisória; os demais ficam sem senha até um ADMIN definir
  * uma na tela de usuários (o hash antigo não pode ser convertido).
- * Sem o Keycloak no ar, a API sobe assim mesmo e tenta de novo na próxima subida.
+ * Sem o Keycloak no ar, a API sobe assim mesmo e tenta de novo a cada minuto.
  */
 @Component
 @Order(100)
@@ -39,6 +42,12 @@ public class VinculoKeycloakRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
+        vincularPendentes();
+    }
+
+    /** Depois que todos têm vínculo, é só uma consulta que não devolve nada. */
+    @Scheduled(initialDelay = 1, fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    void vincularPendentes() {
         for (Usuario usuario : repository.findByKeycloakIdIsNull()) {
             try {
                 usuario.vincularKeycloak(keycloak.buscarPorEmail(usuario.getEmail()).orElseGet(() -> criar(usuario)));
