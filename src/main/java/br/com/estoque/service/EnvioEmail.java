@@ -7,6 +7,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -30,6 +31,14 @@ public class EnvioEmail {
         this.mailSender = mailSender;
         this.host = host;
         this.remetente = remetente;
+        if (mailSender.getIfAvailable() instanceof JavaMailSenderImpl smtp) {
+            smtp.setPassword(senha(host, smtp.getPassword()));
+        }
+    }
+
+    /** O Google mostra a senha de app em grupos de 4 letras; os espaços não fazem parte dela. */
+    static String senha(String host, String senha) {
+        return senha != null && "smtp.gmail.com".equalsIgnoreCase(host) ? senha.replaceAll("\\s", "") : senha;
     }
 
     public boolean configurado() {

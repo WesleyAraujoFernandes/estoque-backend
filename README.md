@@ -63,6 +63,9 @@ usuários fica em `keycloak.properties`, fora do Git; em produção, use `KEYCLO
 Para ligar o "Esqueci minha senha", copie `keycloak/email.exemplo.properties` para `email.properties` (fora do Git),
 preencha e execute o script de novo. No Gmail, use uma senha de app. O link do e-mail vale 15 minutos.
 
+A API lê o mesmo `email.properties` ao subir e envia por ele os avisos de estoque baixo. Cada ADMIN ou GERENTE liga
+os seus em `/conta/avisos`, onde também há um botão de teste. Sem o arquivo, os avisos ficam só no log.
+
 Ao subir, a API leva para o Keycloak os usuários que ainda não estão lá. O administrador entra com `ADMIN_EMAIL` e
 `ADMIN_SENHA` e cria outra senha no primeiro acesso; os demais dependem de um ADMIN definir uma senha provisória.
 
