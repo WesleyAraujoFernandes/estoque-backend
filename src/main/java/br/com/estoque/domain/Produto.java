@@ -129,6 +129,19 @@ public class Produto {
         }
     }
 
+    /** O preço pago passa a ser o do cadastro desse fornecedor, que entra na lista se ainda não estava. */
+    public void atualizarPrecoDoFornecedor(Oferta compra) {
+        if (!compra.fornecedor().isAtivo()) {
+            throw new RegraNegocioException("Fornecedor inativo não pode ser usado em compras");
+        }
+        ProdutoFornecedor pf = doFornecedor(compra.fornecedor().getId());
+        if (pf == null) {
+            pf = new ProdutoFornecedor(this, compra.fornecedor());
+            fornecedores.add(pf);
+        }
+        pf.definirPreco(compra.precoEmbalagem(), compra.unidadesPorEmbalagem());
+    }
+
     private ProdutoFornecedor doFornecedor(Long fornecedorId) {
         return fornecedores.stream().filter(pf -> pf.getFornecedor().getId().equals(fornecedorId))
                 .findFirst().orElse(null);

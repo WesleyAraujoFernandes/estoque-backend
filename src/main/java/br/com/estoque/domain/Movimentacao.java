@@ -40,6 +40,17 @@ public class Movimentacao {
     @Column(name = "custo_produto", nullable = false, precision = 12, scale = 2, updatable = false)
     private BigDecimal custoProduto;
 
+    /** Compra: de quem, preço pago na embalagem e unidades nela. Null quando a entrada não é compra. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fornecedor_id", updatable = false)
+    private Fornecedor fornecedor;
+
+    @Column(name = "preco_embalagem", precision = 12, scale = 2, updatable = false)
+    private BigDecimal precoEmbalagem;
+
+    @Column(name = "unidades_por_embalagem", updatable = false)
+    private Integer unidadesPorEmbalagem;
+
     @Column(length = 60, updatable = false)
     private String documento;
 
@@ -65,6 +76,13 @@ public class Movimentacao {
         this.observacao = observacao;
     }
 
+    /** Chamar antes de gravar: depois, a movimentação não muda. */
+    public void registrarCompra(Produto.Oferta compra) {
+        this.fornecedor = compra.fornecedor();
+        this.precoEmbalagem = compra.precoEmbalagem();
+        this.unidadesPorEmbalagem = compra.unidadesPorEmbalagem();
+    }
+
     @PrePersist
     void prePersist() {
         if (dataMovimentacao == null) {
@@ -80,6 +98,9 @@ public class Movimentacao {
     public int getSaldoPosterior() { return saldoPosterior; }
     public BigDecimal getCustoUnitario() { return custoUnitario; }
     public BigDecimal getCustoProduto() { return custoProduto; }
+    public Fornecedor getFornecedor() { return fornecedor; }
+    public BigDecimal getPrecoEmbalagem() { return precoEmbalagem; }
+    public Integer getUnidadesPorEmbalagem() { return unidadesPorEmbalagem; }
     public String getDocumento() { return documento; }
     public String getObservacao() { return observacao; }
     public OffsetDateTime getDataMovimentacao() { return dataMovimentacao; }

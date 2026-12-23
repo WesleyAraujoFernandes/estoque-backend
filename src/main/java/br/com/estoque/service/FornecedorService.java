@@ -7,6 +7,7 @@ import br.com.estoque.dto.PageResponse;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
 import br.com.estoque.repository.FornecedorRepository;
+import br.com.estoque.repository.MovimentacaoRepository;
 import br.com.estoque.repository.ProdutoRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -18,10 +19,13 @@ public class FornecedorService {
 
     private final FornecedorRepository fornecedorRepository;
     private final ProdutoRepository produtoRepository;
+    private final MovimentacaoRepository movimentacaoRepository;
 
-    public FornecedorService(FornecedorRepository fornecedorRepository, ProdutoRepository produtoRepository) {
+    public FornecedorService(FornecedorRepository fornecedorRepository, ProdutoRepository produtoRepository,
+            MovimentacaoRepository movimentacaoRepository) {
         this.fornecedorRepository = fornecedorRepository;
         this.produtoRepository = produtoRepository;
+        this.movimentacaoRepository = movimentacaoRepository;
     }
 
     public PageResponse<FornecedorResponse> listar(String nome, Pageable pageable) {
@@ -69,11 +73,11 @@ public class FornecedorService {
         return FornecedorResponse.from(f);
     }
 
-    /** Exclui se não houver produtos vinculados; caso contrário apenas inativa. */
+    /** Exclui se não houver produtos vinculados nem compras registradas; caso contrário apenas inativa. */
     @Transactional
     public void excluir(Long id) {
         Fornecedor f = obter(id);
-        if (produtoRepository.existsByFornecedoresFornecedorId(id)) {
+        if (produtoRepository.existsByFornecedoresFornecedorId(id) || movimentacaoRepository.existsByFornecedorId(id)) {
             f.inativar();
         } else {
             fornecedorRepository.delete(f);

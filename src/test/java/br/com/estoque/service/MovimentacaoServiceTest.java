@@ -1,8 +1,10 @@
 package br.com.estoque.service;
 
+import br.com.estoque.domain.Fornecedor;
 import br.com.estoque.domain.Movimentacao;
 import br.com.estoque.domain.Produto;
 import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.MovimentacaoDtos.CompraRequest;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
 import br.com.estoque.exception.RegraNegocioException;
@@ -37,13 +39,15 @@ class MovimentacaoServiceTest {
     private ProdutoRepository produtoRepository;
     @Mock
     private AlertaService alertaService;
+    @Mock
+    private FornecedorService fornecedorService;
 
     private MovimentacaoService service;
     private Produto produto;
 
     @BeforeEach
     void setUp() {
-        service = new MovimentacaoService(movimentacaoRepository, produtoRepository, alertaService,
+        service = new MovimentacaoService(movimentacaoRepository, produtoRepository, alertaService, fornecedorService,
                 "America/Sao_Paulo");
         produto = new Produto("SKU-1", "Caneta azul");
         produto.aplicarMovimentacao(TipoMovimentacao.ENTRADA, 10);
@@ -54,7 +58,7 @@ class MovimentacaoServiceTest {
         when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(produto));
         when(movimentacaoRepository.save(any(Movimentacao.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        var resp = service.movimentar(new MovimentacaoRequest(1L, TipoMovimentacao.SAIDA, 3, null, "NF 123", null));
+        var resp = service.movimentar(new MovimentacaoRequest(1L, TipoMovimentacao.SAIDA, 3, null, "NF 123", null, null));
 
         assertThat(resp.saldoAnterior()).isEqualTo(10);
         assertThat(resp.saldoPosterior()).isEqualTo(7);
@@ -67,7 +71,7 @@ class MovimentacaoServiceTest {
         when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(produto));
         when(movimentacaoRepository.save(any(Movimentacao.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        service.movimentar(new MovimentacaoRequest(1L, TipoMovimentacao.ENTRADA, 5, new BigDecimal("2.50"), null, null));
+        service.movimentar(new MovimentacaoRequest(1L, TipoMovimentacao.ENTRADA, 5, new BigDecimal("2.50"), null, null, null));
 
         assertThat(produto.getPrecoCusto()).isEqualByComparingTo("2.50");
         assertThat(produto.getQuantidade()).isEqualTo(15);
@@ -120,11 +124,78 @@ class MovimentacaoServiceTest {
     }
 
     @Test
+    void compraGuardaOFornecedorEAtualizaOPrecoDoCadastroEOCusto() {
+        Fornecedor atacado = fornecedor(7L, "Atacado A");
+        produto.definirFornecedores(List.of(new Produto.Oferta(atacado, new BigDecimal("36.00"), 12)));
+        when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(produto));
+        when(fornecedorService.obter(7L)).thenReturn(atacado);
+        when(movimentacaoRepository.save(any(Movimentacao.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var resp = service.movimentar(compra(TipoMovimentacao.ENTRADA, 24, null, "37.90", 12));
+
+        assertThat(resp.fornecedorNome()).isEqualTo("Atacado A");
+        assertThat(resp.precoEmbalagem()).isEqualByComparingTo("37.90");
+        assertThat(resp.unidadesPorEmbalagem()).isEqualTo(12);
+        assertThat(resp.custoUnitario()).isEqualByComparingTo("3.16");
+        assertThat(resp.saldoPosterior()).isEqualTo(34);
+        assertThat(produto.getPrecoCusto()).isEqualByComparingTo("3.16");
+        assertThat(produto.getFornecedoresPorPreco()).singleElement()
+                .satisfies(pf -> assertThat(pf.getPrecoEmbalagem()).isEqualByComparingTo("37.90"));
+    }
+
+    @Test
+    void compraDeFornecedorNovoOIncluiNoProduto() {
+        Fornecedor novo = fornecedor(8L, "Bebidas B");
+        when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(produto));
+        when(fornecedorService.obter(7L)).thenReturn(novo);
+        when(movimentacaoRepository.save(any(Movimentacao.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        service.movimentar(compra(TipoMovimentacao.ENTRADA, 24, null, "70.00", 24));
+
+        assertThat(produto.getFornecedoresPorPreco()).singleElement()
+                .satisfies(pf -> assertThat(pf.getFornecedor()).isSameAs(novo));
+    }
+
+    @Test
+    void compraInvalidaNaoMudaNada() {
+        Fornecedor inativo = fornecedor(7L, "Atacado A");
+        inativo.inativar();
+        when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(produto));
+        when(fornecedorService.obter(7L)).thenReturn(inativo);
+
+        recusa(compra(TipoMovimentacao.SAIDA, 5, null, "5.00", 1), "só pode ser informado em entradas");
+        recusa(compra(TipoMovimentacao.ENTRADA, 5, "1.00", "5.00", 1), "calculado");
+        recusa(compra(TipoMovimentacao.ENTRADA, 13, null, "36.00", 12), "embalagens inteiras de 12");
+        recusa(compra(TipoMovimentacao.ENTRADA, 12, null, "36.00", 12), "inativo");
+
+        assertThat(produto.getQuantidade()).isEqualTo(10);
+        assertThat(produto.getFornecedoresPorPreco()).isEmpty();
+        verify(movimentacaoRepository, never()).save(any());
+    }
+
+    private void recusa(MovimentacaoRequest req, String mensagem) {
+        assertThatThrownBy(() -> service.movimentar(req))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining(mensagem);
+    }
+
+    private static MovimentacaoRequest compra(TipoMovimentacao tipo, int quantidade, String custo, String preco,
+            int unidades) {
+        return new MovimentacaoRequest(1L, tipo, quantidade, custo == null ? null : new BigDecimal(custo), null, null,
+                new CompraRequest(7L, new BigDecimal(preco), unidades));
+    }
+
+    private static Fornecedor fornecedor(Long id, String nome) {
+        Fornecedor f = new Fornecedor(nome, null, null, null, null);
+        ReflectionTestUtils.setField(f, "id", id);
+        return f;
+    }
+
+    @Test
     void ajusteExigeObservacao() {
         when(produtoRepository.findByIdParaAtualizacao(1L)).thenReturn(Optional.of(produto));
 
         assertThatThrownBy(() -> service.movimentar(
-                new MovimentacaoRequest(1L, TipoMovimentacao.AJUSTE, 8, null, null, " ")))
+                new MovimentacaoRequest(1L, TipoMovimentacao.AJUSTE, 8, null, null, " ", null)))
                 .isInstanceOf(RegraNegocioException.class);
         verify(movimentacaoRepository, never()).save(any());
     }
@@ -134,7 +205,7 @@ class MovimentacaoServiceTest {
         when(produtoRepository.findByIdParaAtualizacao(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.movimentar(
-                new MovimentacaoRequest(99L, TipoMovimentacao.ENTRADA, 1, null, null, null)))
+                new MovimentacaoRequest(99L, TipoMovimentacao.ENTRADA, 1, null, null, null, null)))
                 .isInstanceOf(RecursoNaoEncontradoException.class);
     }
 }

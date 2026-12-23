@@ -72,7 +72,7 @@ public class FornecedorController {
     @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Exclui o fornecedor, ou apenas o inativa se houver produtos vinculados")
+    @Operation(summary = "Exclui o fornecedor, ou apenas o inativa se houver produtos vinculados ou compras registradas")
     public void excluir(@PathVariable Long id) {
         service.excluir(id);
     }

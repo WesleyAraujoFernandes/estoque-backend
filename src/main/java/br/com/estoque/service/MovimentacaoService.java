@@ -3,6 +3,7 @@ package br.com.estoque.service;
 import br.com.estoque.domain.Movimentacao;
 import br.com.estoque.domain.Produto;
 import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.MovimentacaoDtos.CompraRequest;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoAgrupadaResponse;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
@@ -20,6 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -35,15 +37,18 @@ public class MovimentacaoService {
     private final MovimentacaoRepository movimentacaoRepository;
     private final ProdutoRepository produtoRepository;
     private final AlertaService alertaService;
+    private final FornecedorService fornecedorService;
     private final ZoneId zona;
 
     public MovimentacaoService(MovimentacaoRepository movimentacaoRepository,
             ProdutoRepository produtoRepository,
             AlertaService alertaService,
+            FornecedorService fornecedorService,
             @Value("${app.zona:America/Sao_Paulo}") String zona) {
         this.movimentacaoRepository = movimentacaoRepository;
         this.produtoRepository = produtoRepository;
         this.alertaService = alertaService;
+        this.fornecedorService = fornecedorService;
         this.zona = ZoneId.of(zona);
     }
 
@@ -63,9 +68,35 @@ public class MovimentacaoService {
             throw new RegraNegocioException("Custo unitário só pode ser informado em entradas");
         }
 
-        Movimentacao mov = registrar(produto, req.tipo(), req.quantidade(), req.custoUnitario(),
-                req.documento(), req.observacao());
+        Produto.Oferta compra = validarCompra(req);
+        BigDecimal custo = req.custoUnitario();
+        if (compra != null) {
+            produto.atualizarPrecoDoFornecedor(compra);
+            custo = compra.precoEmbalagem().divide(BigDecimal.valueOf(compra.unidadesPorEmbalagem()), 2,
+                    RoundingMode.HALF_UP);
+        }
+        Movimentacao mov = registrar(produto, req.tipo(), req.quantidade(), custo,
+                req.documento(), req.observacao(), compra);
         return MovimentacaoResponse.from(mov);
+    }
+
+    private Produto.Oferta validarCompra(MovimentacaoRequest req) {
+        CompraRequest c = req.compra();
+        if (c == null) {
+            return null;
+        }
+        if (req.tipo() != TipoMovimentacao.ENTRADA) {
+            throw new RegraNegocioException("Fornecedor só pode ser informado em entradas");
+        }
+        if (req.custoUnitario() != null) {
+            throw new RegraNegocioException("Na compra, o custo unitário é calculado pelo preço da embalagem");
+        }
+        if (req.quantidade() % c.unidadesPorEmbalagem() != 0) {
+            throw new RegraNegocioException("A quantidade deve fechar embalagens inteiras de "
+                    + c.unidadesPorEmbalagem() + " unidades");
+        }
+        return new Produto.Oferta(fornecedorService.obter(c.fornecedorId()), c.precoEmbalagem(),
+                c.unidadesPorEmbalagem());
     }
 
     /**
@@ -75,6 +106,11 @@ public class MovimentacaoService {
     @Transactional
     Movimentacao registrar(Produto produto, TipoMovimentacao tipo, int quantidade, BigDecimal custoUnitario,
             String documento, String observacao) {
+        return registrar(produto, tipo, quantidade, custoUnitario, documento, observacao, null);
+    }
+
+    private Movimentacao registrar(Produto produto, TipoMovimentacao tipo, int quantidade, BigDecimal custoUnitario,
+            String documento, String observacao, Produto.Oferta compra) {
         int saldoAnterior = produto.getQuantidade();
         int saldoPosterior = produto.aplicarMovimentacao(tipo, quantidade);
         if (custoUnitario != null) {
@@ -82,6 +118,9 @@ public class MovimentacaoService {
         }
         Movimentacao mov = new Movimentacao(produto, tipo, quantidade, saldoAnterior, saldoPosterior,
                 custoUnitario, documento, observacao);
+        if (compra != null) {
+            mov.registrarCompra(compra);
+        }
         mov = movimentacaoRepository.save(mov);
         alertaService.sincronizar(produto);
         return mov;
