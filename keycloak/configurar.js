@@ -4,8 +4,11 @@
 //   node keycloak/configurar.js
 //
 // Credenciais de administrador: KEYCLOAK_ADMIN e KEYCLOAK_ADMIN_PASSWORD; sem elas, são lidas
-// do contêiner (KEYCLOAK_CONTAINER). A chave do cliente do backend fica em keycloak.properties,
+// do contêiner (KEYCLOAK_CONTAINER). Se a conta usa autenticador no celular, informe também o código
+// do momento em KEYCLOAK_ADMIN_CODIGO. A chave do cliente do backend fica em keycloak.properties,
 // na raiz do projeto, fora do Git.
+//
+// As telas de login (keycloak/temas) são copiadas para o contêiner. Se ele for recriado, execute de novo.
 //
 // E-mail do "Esqueci minha senha": preencha email.properties, na raiz do projeto, também fora do
 // Git (modelo em keycloak/email.exemplo.properties).
@@ -27,6 +30,7 @@ const CLIENTE_FRONTEND = 'estoque-app';
 const CLIENTE_TESTES = 'estoque-testes';
 const CLIENTE_BACKEND = 'estoque-backend';
 const ESCOPO_API = 'estoque-api';
+const TEMA = 'stockonyou';
 
 let token;
 
@@ -53,10 +57,25 @@ async function entrar() {
       client_id: 'admin-cli',
       username: env.KEYCLOAK_ADMIN || doConteiner('KEYCLOAK_ADMIN'),
       password: env.KEYCLOAK_ADMIN_PASSWORD || doConteiner('KEYCLOAK_ADMIN_PASSWORD'),
+      ...(env.KEYCLOAK_ADMIN_CODIGO && { totp: env.KEYCLOAK_ADMIN_CODIGO }),
     }),
   });
   if (!resp.ok) throw new Error(`Login de administrador recusado (HTTP ${resp.status})`);
   token = (await resp.json()).access_token;
+}
+
+/** Copia as telas de login do StockOnYou para o contêiner. */
+function instalarTema() {
+  try {
+    execFileSync('docker', ['cp', path.join(__dirname, 'temas', TEMA), `${CONTEINER}:/opt/keycloak/themes/`], { stdio: 'pipe' });
+  } catch (e) {
+    // Pasta montada como volume somente leitura: o tema já está lá
+    try {
+      execFileSync('docker', ['exec', CONTEINER, 'test', '-f', `/opt/keycloak/themes/${TEMA}/login/theme.properties`], { stdio: 'pipe' });
+    } catch {
+      throw e;
+    }
+  }
 }
 
 async function configurarRealm() {
@@ -72,6 +91,7 @@ async function configurarRealm() {
   }
   await chamar('PUT', '', {
     displayName: 'StockOnYou',
+    loginTheme: TEMA,
     internationalizationEnabled: true,
     supportedLocales: ['pt-BR'],
     defaultLocale: 'pt-BR',
@@ -268,6 +288,7 @@ async function configurarEmail() {
 
 (async () => {
   await entrar();
+  instalarTema();
   await configurarRealm();
   await configurarClientes(await configurarEscopo());
   const email = await configurarEmail();
