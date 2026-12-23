@@ -5,18 +5,20 @@ import br.com.estoque.repository.UsuarioRepository;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * Transforma um JWT válido em usuário autenticado.
- * O perfil é lido do banco a cada requisição (consulta por coluna única), e não do token.
- * Assim, se um ADMIN inativar um usuário ou trocar o perfil dele, a mudança vale na hora,
+ * O perfil e as permissões são lidos do banco a cada requisição (uma consulta), e não do token.
+ * Assim, se um ADMIN inativar um usuário, trocar ou alterar o perfil dele, a mudança vale na hora,
  * sem esperar o token expirar.
  */
 @Component
@@ -35,8 +37,12 @@ public class UsuarioJwtAuthenticationConverter implements Converter<Jwt, Abstrac
         if (!usuario.isAtivo()) {
             throw new DisabledException("Usuário inativo");
         }
-        var perfis = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getPerfil().name()));
-        return new UsuarioAutenticado(jwt, perfis, usuario.getEmail(), usuario.getId());
+        List<GrantedAuthority> acessos = new ArrayList<>();
+        usuario.getPerfil().getPermissoes().forEach(p -> acessos.add(new SimpleGrantedAuthority(p.codigo())));
+        if (usuario.getPerfil().isAdmin()) {
+            acessos.add(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        }
+        return new UsuarioAutenticado(jwt, acessos, usuario.getEmail(), usuario.getId());
     }
 
     /** O Keycloak identifica o usuário em "sub". */

@@ -11,8 +11,8 @@ public class UsuarioAutenticado extends JwtAuthenticationToken {
 
     private final Long usuarioId;
 
-    public UsuarioAutenticado(Jwt jwt, Collection<? extends GrantedAuthority> perfis, String email, Long usuarioId) {
-        super(jwt, perfis, email);
+    public UsuarioAutenticado(Jwt jwt, Collection<? extends GrantedAuthority> acessos, String email, Long usuarioId) {
+        super(jwt, acessos, email);
         this.usuarioId = usuarioId;
     }
 

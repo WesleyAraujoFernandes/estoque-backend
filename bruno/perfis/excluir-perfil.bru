@@ -1,0 +1,19 @@
+meta {
+  name: Excluir perfil
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/api/perfis/{{perfilTesteId}}
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  409 se algum usuário tiver o perfil.
+}

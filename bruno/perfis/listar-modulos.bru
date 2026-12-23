@@ -1,0 +1,15 @@
+meta {
+  name: Listar módulos
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/perfis/modulos
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

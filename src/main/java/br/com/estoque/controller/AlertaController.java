@@ -22,10 +22,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-/** ADMIN e GERENTE. O descarte é de cada usuário; ativo e periodicidade valem para todos. */
+/** O descarte é de cada usuário, e basta consultar; ativo e periodicidade valem para todos. */
 @RestController
 @RequestMapping("/api/alertas")
-@PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
 @Tag(name = "Alertas de estoque")
 public class AlertaController {
 
@@ -36,6 +35,7 @@ public class AlertaController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @Operation(summary = "Lista os alertas (?ordem=IMPORTANCIA|DATA&direcao=DESC|ASC&page=0&size=20)")
     public PageResponse<AlertaResponse> listar(
             @RequestParam(required = false) String busca,
@@ -51,12 +51,14 @@ public class AlertaController {
     }
 
     @GetMapping("/pendentes")
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @Operation(summary = "Alertas a mostrar no login do usuário (sem os que ele descartou)")
     public List<AlertaResponse> pendentes(Authentication authentication) {
         return service.pendentes(UsuarioLogado.id(authentication));
     }
 
     @PostMapping("/exibidos")
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Registra que os alertas foram mostrados (base da periodicidade)")
     public void exibidos(@Valid @RequestBody IdsRequest req, Authentication authentication) {
@@ -64,6 +66,7 @@ public class AlertaController {
     }
 
     @PostMapping("/descartar")
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "Descarta um ou vários alertas, só para o usuário logado")
     public void descartar(@Valid @RequestBody IdsRequest req, Authentication authentication) {
@@ -71,12 +74,14 @@ public class AlertaController {
     }
 
     @PostMapping("/{id}/restaurar")
+    @PreAuthorize("hasAuthority('ALERTAS_CONSULTAR')")
     @Operation(summary = "Desfaz o descarte do usuário logado")
     public AlertaResponse restaurar(@PathVariable Long id, Authentication authentication) {
         return service.restaurar(id, UsuarioLogado.id(authentication));
     }
 
     @PatchMapping("/{id}")
+    @PreAuthorize("hasAuthority('ALERTAS_ALTERAR')")
     @Operation(summary = "Define se o alerta está ativo e a periodicidade, para todos os usuários")
     public AlertaResponse configurar(@PathVariable Long id, @Valid @RequestBody ConfiguracaoRequest req,
                                      Authentication authentication) {

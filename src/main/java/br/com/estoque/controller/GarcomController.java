@@ -24,10 +24,9 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.YearMonth;
 
-/** Só ADMIN e GERENTE, inclusive a leitura: mostra salário e descontos. */
+/** A leitura mostra salário e descontos: para só escolher o garçom, há /api/comandas/garcons. */
 @RestController
 @RequestMapping("/api/garcons")
-@PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
 @Tag(name = "Garçons")
 public class GarcomController {
 
@@ -38,6 +37,7 @@ public class GarcomController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAuthority('GARCONS_CONSULTAR')")
     public PageResponse<GarcomResponse> listar(
             @RequestParam(required = false) String nome,
             @PageableDefault(size = 20, sort = "nome", direction = Sort.Direction.ASC) Pageable pageable) {
@@ -45,11 +45,13 @@ public class GarcomController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAuthority('GARCONS_CONSULTAR')")
     public GarcomResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
     }
 
     @PostMapping
+    @PreAuthorize("hasAuthority('GARCONS_INCLUIR')")
     public ResponseEntity<GarcomResponse> criar(@Valid @RequestBody GarcomRequest req) {
         GarcomResponse criado = service.criar(req);
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -58,21 +60,25 @@ public class GarcomController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAuthority('GARCONS_ALTERAR')")
     public GarcomResponse atualizar(@PathVariable Long id, @Valid @RequestBody GarcomRequest req) {
         return service.atualizar(id, req);
     }
 
     @PatchMapping("/{id}/ativar")
+    @PreAuthorize("hasAuthority('GARCONS_EXCLUIR')")
     public GarcomResponse ativar(@PathVariable Long id) {
         return service.alterarStatus(id, true);
     }
 
     @PatchMapping("/{id}/inativar")
+    @PreAuthorize("hasAuthority('GARCONS_EXCLUIR')")
     public GarcomResponse inativar(@PathVariable Long id) {
         return service.alterarStatus(id, false);
     }
 
     @GetMapping("/{id}/extrato")
+    @PreAuthorize("hasAuthority('GARCONS_CONSULTAR')")
     @Operation(summary = "Acerto do mês (AAAA-MM; sem valor, o atual): salário fixo + comissões - descontos")
     public ExtratoResponse extrato(@PathVariable Long id,
                                    @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth mes) {
@@ -80,6 +86,7 @@ public class GarcomController {
     }
 
     @GetMapping("/{id}/descontos")
+    @PreAuthorize("hasAuthority('GARCONS_CONSULTAR')")
     @Operation(summary = "Descontos do garçom, mais recentes primeiro, inclusive os cancelados")
     public PageResponse<DescontoResponse> descontos(@PathVariable Long id,
                                                     @PageableDefault(size = 20) Pageable pageable) {
@@ -87,6 +94,7 @@ public class GarcomController {
     }
 
     @PostMapping("/{id}/descontos")
+    @PreAuthorize("hasAuthority('GARCONS_ALTERAR')")
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Lança um desconto (quebra de utensílio ou outro motivo)")
     public DescontoResponse lancarDesconto(@PathVariable Long id, @Valid @RequestBody DescontoRequest req,
@@ -95,6 +103,7 @@ public class GarcomController {
     }
 
     @PostMapping("/{id}/descontos/{descontoId}/cancelar")
+    @PreAuthorize("hasAuthority('GARCONS_EXCLUIR')")
     @Operation(summary = "Cancela um desconto lançado por engano; ele continua no histórico")
     public DescontoResponse cancelarDesconto(@PathVariable Long id, @PathVariable Long descontoId,
                                              Authentication authentication) {

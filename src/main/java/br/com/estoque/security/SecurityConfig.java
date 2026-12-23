@@ -28,7 +28,7 @@ import java.util.List;
  * token.</li>
  * <li>Todas as demais rotas /api/** exigem "Authorization: Bearer
  * &lt;token&gt;".</li>
- * <li>A autorização por perfil está nos próprios controllers,
+ * <li>A permissão exigida (MODULO_ACAO, ver Permissao) está nos próprios controllers,
  * com @PreAuthorize.</li>
  * </ul>
  */

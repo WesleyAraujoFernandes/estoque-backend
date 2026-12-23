@@ -1,0 +1,25 @@
+meta {
+  name: Alterar perfil
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/perfis/{{perfilTesteId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "nome": "{{perfilTesteNome}}",
+    "descricao": "Só consulta",
+    "permissoes": {
+      "COMANDAS": ["CONSULTAR"]
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+}

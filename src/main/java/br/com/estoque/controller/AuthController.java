@@ -1,6 +1,6 @@
 package br.com.estoque.controller;
 
-import br.com.estoque.dto.UsuarioDtos.UsuarioResponse;
+import br.com.estoque.dto.UsuarioDtos.UsuarioLogadoResponse;
 import br.com.estoque.security.UsuarioLogado;
 import br.com.estoque.service.UsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -23,8 +23,8 @@ public class AuthController {
     }
 
     @GetMapping("/me")
-    @Operation(summary = "Dados do usuário logado")
-    public UsuarioResponse me(Authentication authentication) {
-        return usuarioService.buscar(UsuarioLogado.id(authentication));
+    @Operation(summary = "Dados e permissões do usuário logado")
+    public UsuarioLogadoResponse me(Authentication authentication) {
+        return usuarioService.logado(UsuarioLogado.id(authentication));
     }
 }

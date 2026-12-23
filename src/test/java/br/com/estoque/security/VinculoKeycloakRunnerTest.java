@@ -1,6 +1,6 @@
 package br.com.estoque.security;
 
-import br.com.estoque.domain.Perfil;
+import br.com.estoque.domain.PerfisTeste;
 import br.com.estoque.domain.Usuario;
 import br.com.estoque.exception.KeycloakIndisponivelException;
 import br.com.estoque.repository.UsuarioRepository;
@@ -27,8 +27,8 @@ class VinculoKeycloakRunnerTest {
     @Mock
     private KeycloakUsuarios keycloak;
 
-    private final Usuario admin = new Usuario("Admin", "admin@estoque.local", Perfil.ADMIN);
-    private final Usuario ana = new Usuario("Ana", "ana@estoque.local", Perfil.OPERADOR);
+    private final Usuario admin = new Usuario("Admin", "admin@estoque.local", PerfisTeste.ADMIN);
+    private final Usuario ana = new Usuario("Ana", "ana@estoque.local", PerfisTeste.OPERADOR);
     private VinculoKeycloakRunner runner;
 
     @BeforeEach

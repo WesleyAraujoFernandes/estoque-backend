@@ -3,7 +3,7 @@ package br.com.estoque.service;
 import br.com.estoque.domain.AvisoEstoque;
 import br.com.estoque.domain.CanalAviso;
 import br.com.estoque.domain.ModoAviso;
-import br.com.estoque.domain.Perfil;
+import br.com.estoque.domain.PerfisTeste;
 import br.com.estoque.domain.Produto;
 import br.com.estoque.domain.TipoMovimentacao;
 import br.com.estoque.domain.UnidadeMedida;
@@ -63,7 +63,7 @@ class AvisoEstoqueServiceTest {
     void setUp() {
         service = new AvisoEstoqueService(avisoRepository, produtoRepository, usuarioRepository, envioEmail,
                 envioWhatsApp, transacao, "America/Sao_Paulo", "http://loja.exemplo/");
-        Usuario ana = new Usuario("Ana Souza", "ana@loja.com", Perfil.ADMIN);
+        Usuario ana = new Usuario("Ana Souza", "ana@loja.com", PerfisTeste.ADMIN);
         ReflectionTestUtils.setField(ana, "id", 7L);
         aviso = new AvisoEstoque(ana);
         aviso.configurar(true, Set.of(CanalAviso.EMAIL), ModoAviso.INTERVALO, 2, null, OffsetDateTime.now().minusDays(1));

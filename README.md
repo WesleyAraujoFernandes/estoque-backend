@@ -65,7 +65,7 @@ contêiner. Se o contêiner for recriado, execute o script de novo.
 Para ligar o "Esqueci minha senha", copie `keycloak/email.exemplo.properties` para `email.properties` (fora do Git),
 preencha e execute o script de novo. No Gmail, use uma senha de app. O link do e-mail vale 15 minutos.
 
-A API lê o mesmo `email.properties` ao subir e envia por ele os avisos de estoque baixo. Cada ADMIN ou GERENTE liga
+A API lê o mesmo `email.properties` ao subir e envia por ele os avisos de estoque baixo. Quem consulta os alertas liga
 os seus em `/conta/avisos`, onde também há um botão de teste. Sem o arquivo, os avisos ficam só no log.
 
 Ao subir, a API leva para o Keycloak os usuários que ainda não estão lá. O administrador entra com `ADMIN_EMAIL` e
@@ -79,21 +79,30 @@ Swagger, Bruno e Postman entram pelo Keycloak com o cliente `estoque-testes`:
 - **Bruno (VS Code):** a primeira requisição abre o login no navegador.
 - **Postman:** aba **Authorization** da coleção, **Get New Access Token**.
 
-### Perfis
+### Perfis de acesso
 
-| Ação                                                         | ADMIN | GERENTE | OPERADOR |
-|--------------------------------------------------------------|:-----:|:-------:|:--------:|
-| Consultar categorias, fornecedores, produtos, movimentações e painel | ✔ | ✔ | ✔ |
-| Registrar movimentações (entrada, saída, ajuste)             | ✔     | ✔       | ✔        |
-| Cadastrar, alterar e excluir categorias e fornecedores       | ✔     | ✔       |          |
-| Cadastrar, alterar, ativar e inativar produtos               | ✔     | ✔       |          |
-| Gerenciar usuários                                           | ✔     |         |          |
+Cada usuário tem um perfil, e cada perfil tem as permissões que o administrador marcar em `/api/perfis`
+(tela **Cadastros > Perfis de acesso**). Uma permissão é uma ação num módulo, como `PRODUTOS_INCLUIR`.
 
-As regras ficam nos próprios controllers, com `@PreAuthorize`. O perfil é lido do banco a cada
-requisição, então inativar um usuário ou trocar o perfil dele vale na hora, sem esperar o token expirar.
+| Ação        | Libera                                                               |
+|-------------|----------------------------------------------------------------------|
+| `CONSULTAR` | Ver a tela e os dados. As outras três só valem junto com ela         |
+| `INCLUIR`   | Cadastrar, abrir comanda, vender no balcão, registrar movimentação   |
+| `ALTERAR`   | Editar, lançar itens, fechar e cancelar comanda aberta               |
+| `EXCLUIR`   | Excluir, ativar, inativar, estornar comanda fechada, cancelar compra |
+
+- Os módulos e as ações de cada um estão em `domain/Modulo.java`. Módulo novo: inclua-o ali e proteja as rotas
+  com `@PreAuthorize("hasAuthority('MODULO_ACAO')")`. Um teste falha se uma rota ficar sem permissão.
+- O perfil **Administrador** tem sempre acesso total, não pode ser alterado e é o único que gerencia usuários e
+  perfis. **Gerente** e **Operador** vêm prontos e podem ser editados.
+- Alguns módulos usam dados de outros: quem atende lista os produtos mesmo sem acesso ao cadastro deles
+  (`security/ConsultaCompartilhada.java`).
+
+O perfil e as permissões são lidos do banco a cada requisição, então inativar um usuário, trocar ou alterar o
+perfil dele vale na hora, sem esperar o token expirar.
 
 Ninguém consegue inativar a si mesmo ou tirar o próprio perfil de
-ADMIN, e o sistema sempre mantém pelo menos um ADMIN ativo.
+administrador, e o sistema sempre mantém pelo menos um administrador ativo.
 
 ## Modelo
 
@@ -104,7 +113,7 @@ ADMIN, e o sistema sempre mantém pelo menos um ADMIN ativo.
 - **Movimentação**: registro imutável com saldo anterior e posterior.
   Na entrada por compra (`compra`), guarda o fornecedor, a embalagem e o preço pago, que passa a ser o preço
   dele no cadastro do produto.
-  A compra pode ser cancelada (`/cancelar`, ADMIN e GERENTE): fica marcada, sai do relatório de compras, uma
+  A compra pode ser cancelada (`/cancelar`, com `MOVIMENTACOES_EXCLUIR`): fica marcada, sai do relatório de compras, uma
   `SAIDA` de estorno acerta o saldo, e o custo e o preço do fornecedor voltam se ninguém os mudou depois.
   - `ENTRADA`: soma ao saldo. Se `custoUnitario` vier preenchido, atualiza o preço de custo do produto.
   - `SAIDA`: subtrai do saldo. Recusa a saída se o saldo for insuficiente.
@@ -116,10 +125,13 @@ A linha do produto é travada (`SELECT ... FOR UPDATE`) durante a movimentação
 
 | Método | Rota                                 | Descrição                                              |
 |--------|--------------------------------------|--------------------------------------------------------|
-| GET    | `/api/auth/me`                       | Dados do usuário logado                                |
+| GET    | `/api/auth/me`                       | Dados e permissões do usuário logado                   |
 | GET    | `/api/usuarios`                      | Lista usuários (ADMIN)                                 |
 | GET/POST/PUT | `/api/usuarios/{id}`           | Detalhe, cria e atualiza nome, e-mail, perfil e ativo (ADMIN) |
 | PATCH  | `/api/usuarios/{id}/senha`           | Define nova senha para o usuário (ADMIN)               |
+| GET/POST | `/api/perfis`                      | Lista e cria perfis de acesso (ADMIN)                  |
+| GET    | `/api/perfis/modulos`                | Módulos e ações que podem ser liberados (ADMIN)        |
+| GET/PUT/DELETE | `/api/perfis/{id}`           | Detalhe, altera e exclui (409 se houver usuários) (ADMIN) |
 | GET    | `/api/categorias`                    | Lista todas                                            |
 | GET    | `/api/categorias/{id}`               | Detalhe                                                |
 | POST   | `/api/categorias`                    | Cria                                                   |
@@ -134,7 +146,7 @@ A linha do produto é travada (`SELECT ... FOR UPDATE`) durante a movimentação
 | PATCH  | `/api/produtos/{id}/ativar` \| `/inativar` | Ativa ou inativa                                 |
 | GET    | `/api/movimentacoes`                 | Filtros: `produtoId`, `tipo`, `dataInicio`, `dataFim`  |
 | POST   | `/api/movimentacoes`                 | Registra ENTRADA, SAIDA ou AJUSTE                      |
-| POST   | `/api/movimentacoes/{id}/cancelar`   | Cancela uma compra (ADMIN e GERENTE)                   |
+| POST   | `/api/movimentacoes/{id}/cancelar`   | Cancela uma compra                                     |
 | GET    | `/api/dashboard/resumo`              | Total de produtos, abaixo do mínimo, valor em estoque, movimentações hoje |
 
 Paginação: `?page=0&size=20&sort=nome,asc`. Resposta:

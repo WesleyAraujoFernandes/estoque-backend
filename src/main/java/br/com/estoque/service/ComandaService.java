@@ -228,16 +228,16 @@ public class ComandaService {
     /**
      * Cancela a comanda. Aberta: só descarta (o estoque nunca foi baixado).
      * Fechada: desfaz a venda e devolve os itens ao estoque (uma ENTRADA por produto,
-     * documento "Estorno comanda N"); só ADMIN e GERENTE podem.
+     * documento "Estorno comanda N"); exige a permissão de excluir.
      *
-     * @param podeEstornar se o usuário logado é ADMIN ou GERENTE
+     * @param podeEstornar se o usuário logado tem essa permissão
      */
     @Transactional
     public ComandaResponse cancelar(Long id, CancelarComandaRequest req, Long usuarioId, boolean podeEstornar) {
         Comanda c = obter(id);
         boolean estavaFechada = c.getStatus() == StatusComanda.FECHADA;
         if (estavaFechada && !podeEstornar) {
-            throw new AccessDeniedException("Só ADMIN e GERENTE podem cancelar uma comanda já fechada");
+            throw new AccessDeniedException("Seu perfil não pode cancelar uma comanda já fechada");
         }
         c.cancelar(req.motivo(), usuario(usuarioId));
 

@@ -3,26 +3,32 @@ package br.com.estoque.security;
 import br.com.estoque.config.CorsConfig;
 import br.com.estoque.controller.AlertaController;
 import br.com.estoque.controller.AuthController;
+import br.com.estoque.controller.AvisoEstoqueController;
 import br.com.estoque.controller.CategoriaController;
 import br.com.estoque.controller.ComandaController;
 import br.com.estoque.controller.DashboardController;
 import br.com.estoque.controller.FornecedorController;
 import br.com.estoque.controller.GarcomController;
 import br.com.estoque.controller.MovimentacaoController;
+import br.com.estoque.controller.PerfilController;
 import br.com.estoque.controller.ProdutoController;
 import br.com.estoque.controller.RelatorioController;
 import br.com.estoque.controller.UsuarioController;
 import br.com.estoque.domain.Perfil;
+import br.com.estoque.domain.PerfisTeste;
+import br.com.estoque.domain.Permissao;
 import br.com.estoque.domain.Usuario;
 import br.com.estoque.dto.CategoriaDtos.CategoriaResponse;
 import br.com.estoque.dto.PageResponse;
 import br.com.estoque.repository.UsuarioRepository;
 import br.com.estoque.service.AlertaService;
+import br.com.estoque.service.AvisoEstoqueService;
 import br.com.estoque.service.CategoriaService;
 import br.com.estoque.service.ComandaService;
 import br.com.estoque.service.FornecedorService;
 import br.com.estoque.service.GarcomService;
 import br.com.estoque.service.MovimentacaoService;
+import br.com.estoque.service.PerfilService;
 import br.com.estoque.service.ProdutoService;
 import br.com.estoque.service.RelatorioService;
 import br.com.estoque.service.UsuarioService;
@@ -30,10 +36,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
@@ -41,14 +50,20 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -58,9 +73,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Testa a cadeia de segurança de verdade (filtros, JWT assinado e @PreAuthorize),
  * com os serviços simulados. Não precisa de banco.
  */
-@WebMvcTest(controllers = {AlertaController.class, AuthController.class, CategoriaController.class, ComandaController.class,
+@WebMvcTest(controllers = {AlertaController.class, AuthController.class, AvisoEstoqueController.class,
+        CategoriaController.class, ComandaController.class,
         DashboardController.class,
-        FornecedorController.class, GarcomController.class, MovimentacaoController.class, ProdutoController.class, RelatorioController.class,
+        FornecedorController.class, GarcomController.class, MovimentacaoController.class,
+        PerfilController.class, ProdutoController.class, RelatorioController.class,
         UsuarioController.class})
 @Import({SecurityConfig.class, CorsConfig.class, UsuarioJwtAuthenticationConverter.class})
 @TestPropertySource(properties = {
@@ -84,6 +101,9 @@ class SegurancaWebMvcTest {
 
     @Autowired
     private MockMvc mvc;
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping rotas;
 
     @MockitoBean
     private UsuarioRepository usuarioRepository;
@@ -100,6 +120,10 @@ class SegurancaWebMvcTest {
     @MockitoBean
     private GarcomService garcomService;
     @MockitoBean
+    private AvisoEstoqueService avisoEstoqueService;
+    @MockitoBean
+    private PerfilService perfilService;
+    @MockitoBean
     private ProdutoService produtoService;
     @MockitoBean
     private MovimentacaoService movimentacaoService;
@@ -112,9 +136,9 @@ class SegurancaWebMvcTest {
 
     @BeforeEach
     void setUp() {
-        admin = usuario(1L, "admin@estoque.local", Perfil.ADMIN);
-        gerente = usuario(2L, "gerente@estoque.local", Perfil.GERENTE);
-        operador = usuario(3L, "operador@estoque.local", Perfil.OPERADOR);
+        admin = usuario(1L, "admin@estoque.local", PerfisTeste.ADMIN);
+        gerente = usuario(2L, "gerente@estoque.local", PerfisTeste.GERENTE);
+        operador = usuario(3L, "operador@estoque.local", PerfisTeste.OPERADOR);
         for (Usuario u : List.of(admin, gerente, operador)) {
             when(usuarioRepository.findById(u.getId())).thenReturn(Optional.of(u));
             u.vincularKeycloak("kc-" + u.getId());
@@ -370,9 +394,123 @@ class SegurancaWebMvcTest {
     @Test
     void perfilRebaixadoValeNaHora() throws Exception {
         String token = bearer(gerente);
-        gerente.atualizar(gerente.getNome(), gerente.getEmail(), Perfil.OPERADOR, true);
+        gerente.atualizar(gerente.getNome(), gerente.getEmail(), PerfisTeste.OPERADOR, true);
         mvc.perform(post("/api/categorias").header(HttpHeaders.AUTHORIZATION, token)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\"Nova\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    // ---------- Permissões por módulo ----------
+
+    private void usarPerfil(String... codigos) {
+        operador.atualizar(operador.getNome(), operador.getEmail(), PerfisTeste.com(9L, "Sob medida", codigos), true);
+    }
+
+    private ResultActions como(Usuario u, String metodo, String url, String corpo) throws Exception {
+        return mvc.perform(request(HttpMethod.valueOf(metodo), url).header(HttpHeaders.AUTHORIZATION, bearer(u))
+                .contentType(MediaType.APPLICATION_JSON).content(corpo));
+    }
+
+    /** Rota nova sem permissão, ou com uma que não existe, não passa daqui. */
+    @Test
+    void todaRotaExigeUmaPermissaoQueExiste() {
+        Set<String> semPermissao = Set.of("AuthController.me", "AvisoEstoqueController.confirmarPorLink");
+        Set<String> existentes = Permissao.TODAS.stream().map(Permissao::codigo).collect(Collectors.toSet());
+        existentes.add("ADMIN");
+        var nossas = rotas.getHandlerMethods().values().stream()
+                .filter(m -> m.getBeanType().getPackageName().startsWith("br.com.estoque")).toList();
+        assertThat(nossas).hasSizeGreaterThan(60);
+        for (var metodo : nossas) {
+            String nome = metodo.getBeanType().getSimpleName() + "." + metodo.getMethod().getName();
+            PreAuthorize regra = metodo.getMethodAnnotation(PreAuthorize.class);
+            if (regra == null) {
+                regra = metodo.getBeanType().getAnnotation(PreAuthorize.class);
+            }
+            if (semPermissao.contains(nome)) {
+                assertThat(regra).as(nome).isNull();
+                continue;
+            }
+            assertThat(regra).as(nome).isNotNull();
+            var codigos = Pattern.compile("'([^']+)'").matcher(regra.value()).results().map(r -> r.group(1)).toList();
+            assertThat(codigos).as(nome).isNotEmpty().allMatch(existentes::contains);
+        }
+    }
+
+    @Test
+    void semPermissaoNenhumaSoEntra() throws Exception {
+        usarPerfil();
+        como(operador, "GET", "/api/auth/me", "").andExpect(status().isOk());
+        for (String url : List.of("/api/produtos", "/api/comandas", "/api/comandas/abertas", "/api/movimentacoes",
+                "/api/categorias", "/api/fornecedores", "/api/garcons", "/api/alertas", "/api/dashboard/resumo",
+                "/api/avisos-estoque/preferencias", "/api/relatorios/estoque", "/api/perfis", "/api/usuarios")) {
+            como(operador, "GET", url, "").andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void soConsultaNaoAltera() throws Exception {
+        usarPerfil("PRODUTOS_CONSULTAR", "FORNECEDORES_CONSULTAR", "COMANDAS_CONSULTAR");
+        como(operador, "GET", "/api/produtos", "").andExpect(status().isOk());
+        como(operador, "GET", "/api/fornecedores", "").andExpect(status().isOk());
+        como(operador, "PATCH", "/api/produtos/1/inativar", "").andExpect(status().isForbidden());
+        como(operador, "DELETE", "/api/fornecedores/1", "").andExpect(status().isForbidden());
+        como(operador, "DELETE", "/api/comandas/1/itens/1", "").andExpect(status().isForbidden());
+        como(operador, "POST", "/api/comandas/1/cancelar", "{\"motivo\":\"Erro\"}").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void cadaAcaoELiberadaSeparadamente() throws Exception {
+        usarPerfil("CATEGORIAS_CONSULTAR", "CATEGORIAS_EXCLUIR", "RELATORIO_ESTOQUE_CONSULTAR");
+        como(operador, "DELETE", "/api/categorias/1", "").andExpect(status().isNoContent());
+        como(operador, "POST", "/api/categorias", "{\"nome\":\"Nova\"}").andExpect(status().isForbidden());
+        como(operador, "PUT", "/api/categorias/1", "{\"nome\":\"Nova\"}").andExpect(status().isForbidden());
+        como(operador, "GET", "/api/relatorios/estoque", "").andExpect(status().isOk());
+        como(operador, "GET", "/api/relatorios/vendas?dataInicio=2026-12-01&dataFim=2026-12-31", "")
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void quemAtendeListaProdutosSemAcessoAoCadastro() throws Exception {
+        usarPerfil("COMANDAS_CONSULTAR");
+        como(operador, "GET", "/api/produtos", "").andExpect(status().isOk());
+        como(operador, "GET", "/api/fornecedores", "").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void soListaFornecedoresQuemOsEscolheNumFormulario() throws Exception {
+        usarPerfil("PRODUTOS_CONSULTAR", "MOVIMENTACOES_CONSULTAR");
+        como(operador, "GET", "/api/fornecedores", "").andExpect(status().isForbidden());
+        usarPerfil("PRODUTOS_CONSULTAR", "PRODUTOS_ALTERAR");
+        como(operador, "GET", "/api/fornecedores", "").andExpect(status().isOk());
+        como(operador, "GET", "/api/fornecedores/1", "").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void estornoDeComandaFechadaDependeDaPermissao() throws Exception {
+        String motivo = "{\"motivo\":\"Erro\"}";
+        como(operador, "POST", "/api/comandas/1/cancelar", motivo).andExpect(status().isOk());
+        verify(comandaService).cancelar(eq(1L), any(), eq(3L), eq(false));
+        usarPerfil("COMANDAS_CONSULTAR", "COMANDAS_EXCLUIR");
+        como(operador, "POST", "/api/comandas/2/cancelar", motivo).andExpect(status().isOk());
+        verify(comandaService).cancelar(eq(2L), any(), eq(3L), eq(true));
+    }
+
+    @Test
+    void soAdminGerenciaPerfis() throws Exception {
+        como(gerente, "GET", "/api/perfis", "").andExpect(status().isForbidden());
+        como(gerente, "POST", "/api/perfis", "{\"nome\":\"X\",\"permissoes\":{}}").andExpect(status().isForbidden());
+        como(gerente, "DELETE", "/api/perfis/2", "").andExpect(status().isForbidden());
+        como(admin, "GET", "/api/perfis/modulos", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].codigo").value("COMANDAS"))
+                .andExpect(jsonPath("$[1].acoes.length()").value(3));
+        como(admin, "DELETE", "/api/perfis/2", "").andExpect(status().isNoContent());
+    }
+
+    @Test
+    void permissaoDesconhecidaRetorna400() throws Exception {
+        como(admin, "POST", "/api/perfis", "{\"nome\":\"X\",\"permissoes\":{\"COFRE\":[\"CONSULTAR\"]}}")
+                .andExpect(status().isBadRequest());
+        como(admin, "POST", "/api/perfis", "{\"nome\":\"X\",\"permissoes\":{\"PRODUTOS\":[\"TUDO\"]}}")
+                .andExpect(status().isBadRequest());
     }
 }

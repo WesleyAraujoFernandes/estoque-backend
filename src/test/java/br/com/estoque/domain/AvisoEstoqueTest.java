@@ -18,7 +18,7 @@ class AvisoEstoqueTest {
     }
 
     private static AvisoEstoque aviso(ModoAviso modo, Integer horas, LocalTime horario, OffsetDateTime agora) {
-        AvisoEstoque a = new AvisoEstoque(new Usuario("Ana Souza", "ana@x.com", Perfil.ADMIN));
+        AvisoEstoque a = new AvisoEstoque(new Usuario("Ana Souza", "ana@x.com", PerfisTeste.ADMIN));
         a.configurar(true, Set.of(CanalAviso.EMAIL), modo, horas, horario, agora);
         return a;
     }
