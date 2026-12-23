@@ -1,15 +1,75 @@
 {
   "info": {
     "name": "Estoque Backend API",
-    "description": "Endpoints de `br.com.estoque.controller`. Selecione o ambiente \"Estoque - Local\" e rode **Autenticação › Login** primeiro: o token é salvo e usado por toda a coleção. As requisições de criação salvam o id retornado (categoriaId, produtoId, comandaId...).",
+    "description": "Endpoints de `br.com.estoque.controller`. Selecione o ambiente \"Estoque - Local\" e, na aba **Authorization** da coleção, clique em **Get New Access Token** e entre pelo Keycloak: o token vale para toda a coleção. As requisições de criação salvam o id retornado (categoriaId, produtoId, comandaId...).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
-    "type": "bearer",
-    "bearer": [
+    "type": "oauth2",
+    "oauth2": [
       {
-        "key": "token",
-        "value": "{{token}}",
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/token",
+        "type": "string"
+      },
+      {
+        "key": "refreshTokenUrl",
+        "value": "{{keycloakUrl}}/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "estoque-testes",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "https://oauth.pstmn.io/v1/callback",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": true,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "headerPrefix",
+        "value": "Bearer",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "StockOnYou",
         "type": "string"
       }
     ]
@@ -17,57 +77,8 @@
   "item": [
     {
       "name": "Autenticação",
-      "description": "Login público; demais rotas exigem o token JWT.",
+      "description": "O login é feito no Keycloak, na aba Authorization da coleção.",
       "item": [
-        {
-          "name": "Login",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/login",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "auth",
-                "login"
-              ]
-            },
-            "description": "Rota pública. Salva o token na variável de ambiente `token`, usada por toda a coleção.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{senha}}\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "auth": {
-              "type": "noauth"
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
-                  "const json = pm.response.json();",
-                  "pm.environment.set(\"token\", json.token);"
-                ]
-              }
-            }
-          ]
-        },
         {
           "name": "Usuário logado (me)",
           "request": {
@@ -83,39 +94,6 @@
                 "auth",
                 "me"
               ]
-            }
-          }
-        },
-        {
-          "name": "Alterar minha senha",
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/auth/senha",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "auth",
-                "senha"
-              ]
-            },
-            "description": "Troca a senha do usuário logado (exige a senha atual). Nova senha: 8 a 72 caracteres. Retorna 204.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"senhaAtual\": \"{{senha}}\",\n  \"novaSenha\": \"novaSenha123\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
             }
           }
         }

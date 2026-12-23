@@ -39,11 +39,9 @@ public class UsuarioJwtAuthenticationConverter implements Converter<Jwt, Abstrac
         return new UsuarioAutenticado(jwt, perfis, usuario.getEmail(), usuario.getId());
     }
 
-    /** Token do login antigo traz o id do usuário; o do Keycloak traz o id de lá em "sub". */
+    /** O Keycloak identifica o usuário em "sub". */
     private Optional<Usuario> localizar(Jwt jwt) {
-        if (jwt.getClaim(JwtService.CLAIM_USUARIO_ID) instanceof Number id) {
-            return repository.findById(id.longValue());
-        }
-        return repository.findByKeycloakId(jwt.getSubject());
+        // Sem "sub", a busca por nulo acharia quem ainda não tem vínculo
+        return Optional.ofNullable(jwt.getSubject()).flatMap(repository::findByKeycloakId);
     }
 }

@@ -57,7 +57,7 @@ class GarcomServiceTest {
     private UsuarioRepository usuarioRepository;
 
     private GarcomService service;
-    private final Usuario gerente = new Usuario("Gerente", "g@estoque.local", "x", Perfil.GERENTE);
+    private final Usuario gerente = new Usuario("Gerente", "g@estoque.local", Perfil.GERENTE);
 
     @BeforeEach
     void setUp() {

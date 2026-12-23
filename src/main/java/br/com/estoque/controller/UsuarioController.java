@@ -58,7 +58,7 @@ public class UsuarioController {
 
     @PatchMapping("/{id}/senha")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Define uma nova senha para o usuário")
+    @Operation(summary = "Define uma senha provisória, trocada no próximo acesso")
     public void redefinirSenha(@PathVariable Long id, @Valid @RequestBody RedefinirSenhaRequest req) {
         service.redefinirSenha(id, req.novaSenha());
     }

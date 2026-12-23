@@ -8,7 +8,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.AuthenticationException;
@@ -65,14 +64,11 @@ public class GlobalExceptionHandler {
                 "O serviço de login não respondeu. Nada foi alterado; tente novamente em instantes.");
     }
 
-    /** 401: login com e-mail/senha errados, token ausente, inválido ou expirado, usuário inativo. */
+    /** 401: token ausente, inválido ou expirado, usuário inativo. */
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail naoAutenticado(AuthenticationException ex) {
         String detalhe;
-        if (ex instanceof BadCredentialsException) {
-            // Mesma mensagem para e-mail inexistente e senha errada
-            detalhe = "E-mail ou senha inválidos.";
-        } else if (ex instanceof DisabledException) {
+        if (ex instanceof DisabledException) {
             detalhe = "Usuário inativo.";
         } else if (ex instanceof InsufficientAuthenticationException) {
             detalhe = "Faça login para acessar este recurso.";

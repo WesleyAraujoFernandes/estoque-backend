@@ -72,22 +72,8 @@ const produtoBody = {
 
 
 const items = [
-  folder('Autenticação', 'Login público; demais rotas exigem o token JWT.', [
-    req('Login', 'POST', 'api/auth/login', {
-      noauth: true,
-      body: { email: '{{email}}', senha: '{{senha}}' },
-      description: 'Rota pública. Salva o token na variável de ambiente `token`, usada por toda a coleção.',
-      test: [
-        'pm.test("Status 200", () => pm.response.to.have.status(200));',
-        'const json = pm.response.json();',
-        'pm.environment.set("token", json.token);',
-      ],
-    }),
+  folder('Autenticação', 'O login é feito no Keycloak, na aba Authorization da coleção.', [
     req('Usuário logado (me)', 'GET', 'api/auth/me'),
-    req('Alterar minha senha', 'PATCH', 'api/auth/senha', {
-      body: { senhaAtual: '{{senha}}', novaSenha: 'novaSenha123' },
-      description: 'Troca a senha do usuário logado (exige a senha atual). Nova senha: 8 a 72 caracteres. Retorna 204.',
-    }),
   ]),
   folder('Categorias', 'Leitura: qualquer usuário logado. Escrita: ADMIN e GERENTE.', [
     req('Listar categorias', 'GET', 'api/categorias'),
@@ -272,10 +258,27 @@ const items = [
 const collection = {
   info: {
     name: 'Estoque Backend API',
-    description: 'Endpoints de `br.com.estoque.controller`. Selecione o ambiente "Estoque - Local" e rode **Autenticação › Login** primeiro: o token é salvo e usado por toda a coleção. As requisições de criação salvam o id retornado (categoriaId, produtoId, comandaId...).',
+    description: 'Endpoints de `br.com.estoque.controller`. Selecione o ambiente "Estoque - Local" e, na aba **Authorization** da coleção, clique em **Get New Access Token** e entre pelo Keycloak: o token vale para toda a coleção. As requisições de criação salvam o id retornado (categoriaId, produtoId, comandaId...).',
     schema: 'https://schema.getpostman.com/json/collection/v2.1.0/collection.json',
   },
-  auth: { type: 'bearer', bearer: [{ key: 'token', value: '{{token}}', type: 'string' }] },
+  auth: {
+    type: 'oauth2',
+    oauth2: Object.entries({
+      grant_type: 'authorization_code_with_pkce',
+      authUrl: '{{keycloakUrl}}/auth',
+      accessTokenUrl: '{{keycloakUrl}}/token',
+      refreshTokenUrl: '{{keycloakUrl}}/token',
+      clientId: 'estoque-testes',
+      redirect_uri: 'https://oauth.pstmn.io/v1/callback',
+      useBrowser: true,
+      challengeAlgorithm: 'S256',
+      scope: 'openid',
+      client_authentication: 'body',
+      addTokenTo: 'header',
+      headerPrefix: 'Bearer',
+      tokenName: 'StockOnYou',
+    }).map(([key, value]) => ({ key, value, type: typeof value === 'boolean' ? 'boolean' : 'string' })),
+  },
   item: items,
 };
 
@@ -287,9 +290,7 @@ const env = {
   name: 'Estoque - Local',
   values: [
     ['baseUrl', 'http://localhost:8080'],
-    ['email', 'admin@estoque.local'],
-    ['senha', 'admin123', 'secret'],
-    ['token', '', 'secret'],
+    ['keycloakUrl', 'http://localhost:8091/realms/estoque-realm/protocol/openid-connect'],
     ['categoriaId', '1'],
     ['fornecedorId', '1'],
     ['produtoId', '1'],

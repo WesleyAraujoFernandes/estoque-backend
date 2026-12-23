@@ -27,7 +27,8 @@ services:
   #     ESTOQUE_DB_URL: jdbc:postgresql://postgres:5432/estoque
   #     ESTOQUE_DB_USER: estoque
   #     ESTOQUE_DB_PASSWORD: estoque
-  #     JWT_SECRET: troque-por-uma-chave-longa-e-aleatoria-de-32-ou-mais-caracteres
+  #     KEYCLOAK_URL: endereço do Keycloak, o mesmo usado pelo navegador
+  #     KEYCLOAK_CLIENT_SECRET: chave gerada por keycloak/configurar.js
   #     ADMIN_SENHA: troque-esta-senha
   #   ports:
   #     - "8080:8080"

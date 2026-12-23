@@ -27,8 +27,8 @@ class VinculoKeycloakRunnerTest {
     @Mock
     private KeycloakUsuarios keycloak;
 
-    private final Usuario admin = new Usuario("Admin", "admin@estoque.local", "x", Perfil.ADMIN);
-    private final Usuario ana = new Usuario("Ana", "ana@estoque.local", "x", Perfil.OPERADOR);
+    private final Usuario admin = new Usuario("Admin", "admin@estoque.local", Perfil.ADMIN);
+    private final Usuario ana = new Usuario("Ana", "ana@estoque.local", Perfil.OPERADOR);
     private VinculoKeycloakRunner runner;
 
     @BeforeEach

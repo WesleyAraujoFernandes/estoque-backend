@@ -18,10 +18,6 @@ public class Usuario {
     @Column(nullable = false, length = 150)
     private String email;
 
-    /** Hash BCrypt da senha, nunca a senha em texto puro. */
-    @Column(nullable = false, length = 100)
-    private String senha;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Perfil perfil;
@@ -42,10 +38,9 @@ public class Usuario {
     protected Usuario() {
     }
 
-    public Usuario(String nome, String email, String senhaHash, Perfil perfil) {
+    public Usuario(String nome, String email, Perfil perfil) {
         this.nome = nome;
         this.email = email;
-        this.senha = senhaHash;
         this.perfil = perfil;
     }
 
@@ -67,10 +62,6 @@ public class Usuario {
         this.ativo = ativo;
     }
 
-    public void alterarSenha(String senhaHash) {
-        this.senha = senhaHash;
-    }
-
     public void vincularKeycloak(String keycloakId) {
         this.keycloakId = keycloakId;
     }
@@ -82,7 +73,6 @@ public class Usuario {
     public Long getId() { return id; }
     public String getNome() { return nome; }
     public String getEmail() { return email; }
-    public String getSenha() { return senha; }
     public Perfil getPerfil() { return perfil; }
     public boolean isAtivo() { return ativo; }
     public String getKeycloakId() { return keycloakId; }

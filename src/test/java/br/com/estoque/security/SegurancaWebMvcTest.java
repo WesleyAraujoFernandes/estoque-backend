@@ -34,7 +34,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
@@ -63,12 +62,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         DashboardController.class,
         FornecedorController.class, GarcomController.class, MovimentacaoController.class, ProdutoController.class, RelatorioController.class,
         UsuarioController.class})
-@Import({SecurityConfig.class, CorsConfig.class, JwtService.class, UsuarioDetailsService.class,
-        UsuarioJwtAuthenticationConverter.class})
+@Import({SecurityConfig.class, CorsConfig.class, UsuarioJwtAuthenticationConverter.class})
 @TestPropertySource(properties = {
-        "app.jwt.secret=chave-de-teste-com-mais-de-32-caracteres-123456",
-        "app.jwt.expiracao-minutos=60",
-        "app.jwt.emissor=estoque-backend",
         "app.cors.allowed-origins=http://localhost:4200",
         "app.keycloak.realm=teste",
         "app.keycloak.audiencia=estoque-api"
@@ -89,10 +84,6 @@ class SegurancaWebMvcTest {
 
     @Autowired
     private MockMvc mvc;
-    @Autowired
-    private JwtService jwtService;
-    @Autowired
-    private PasswordEncoder passwordEncoder;
 
     @MockitoBean
     private UsuarioRepository usuarioRepository;
@@ -136,13 +127,13 @@ class SegurancaWebMvcTest {
     }
 
     private Usuario usuario(Long id, String email, Perfil perfil) {
-        Usuario u = new Usuario("Teste", email, passwordEncoder.encode("senha-correta"), perfil);
+        Usuario u = new Usuario("Teste", email, perfil);
         ReflectionTestUtils.setField(u, "id", id);
         return u;
     }
 
     private String bearer(Usuario u) {
-        return "Bearer " + jwtService.gerar(u).token();
+        return "Bearer " + KEYCLOAK.token(u.getKeycloakId());
     }
 
     // ---------- Autenticação ----------
@@ -171,30 +162,16 @@ class SegurancaWebMvcTest {
     }
 
     @Test
-    void loginComSenhaCorretaDevolveToken() throws Exception {
+    void loginAntigoNaoExisteMais() throws Exception {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"gerente@estoque.local\",\"senha\":\"senha-correta\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.token").isNotEmpty())
-                .andExpect(jsonPath("$.tipo").value("Bearer"))
-                .andExpect(jsonPath("$.usuario.perfil").value("GERENTE"))
-                .andExpect(jsonPath("$.usuario.senha").doesNotExist());
+                        .content("{\"email\":\"admin@estoque.local\",\"senha\":\"admin123\"}"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
-    void loginComSenhaErradaRetorna401() throws Exception {
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"gerente@estoque.local\",\"senha\":\"errada\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos."));
-    }
-
-    @Test
-    void loginComEmailInexistenteRetorna401() throws Exception {
-        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"ninguem@estoque.local\",\"senha\":\"qualquer\"}"))
-                .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.detail").value("E-mail ou senha inválidos."));
+    void tokenSemIdentificacaoNaoEntra() throws Exception {
+        when(usuarioRepository.findByKeycloakId(null)).thenReturn(Optional.of(admin));
+        consultarCom(KEYCLOAK.token(null)).andExpect(status().isUnauthorized());
     }
 
     @Test
