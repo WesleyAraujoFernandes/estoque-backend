@@ -106,6 +106,11 @@ async function configurarRealm() {
     if (atributo.name === 'lastName') delete atributo.required;
   }
   await chamar('PUT', '/users/profile', perfil);
+
+  // Página de troca de senha. Desligada, a senha provisória nunca é trocada, e o link do
+  // "Esqueci minha senha" entra no sistema sem pedir a senha nova.
+  const trocaSenha = await chamar('GET', '/authentication/required-actions/UPDATE_PASSWORD');
+  await chamar('PUT', '/authentication/required-actions/UPDATE_PASSWORD', { ...trocaSenha, enabled: true });
 }
 
 /** Escopo que põe a API como destinatária (aud) do token; a API recusa token sem isso. */
