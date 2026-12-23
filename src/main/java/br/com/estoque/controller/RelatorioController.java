@@ -64,7 +64,7 @@ public class RelatorioController {
     }
 
     @GetMapping("/cancelamentos")
-    @Operation(summary = "Comandas canceladas, itens retirados de comandas e ajustes de estoque no período")
+    @Operation(summary = "Comandas e compras canceladas, itens retirados de comandas e ajustes de estoque no período")
     public CancelamentosResponse cancelamentos(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataInicio,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataFim) {

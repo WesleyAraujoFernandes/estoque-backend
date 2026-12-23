@@ -63,6 +63,26 @@ public final class MovimentacaoDtos {
     ) {
     }
 
+    public record CancelarCompraRequest(
+            @NotBlank(message = "Informe o motivo do cancelamento")
+            @Size(max = 500, message = "Motivo deve ter no máximo 500 caracteres")
+            String motivo
+    ) {
+    }
+
+    public record CancelamentoCompraResponse(
+            MovimentacaoResponse compra,
+            int saldoAnterior,
+            int saldoPosterior,
+            /** Custo a que o produto voltou; null se não mudou. */
+            BigDecimal custoRestaurado,
+            /** O preço do fornecedor no cadastro voltou ao de antes da compra. */
+            boolean precoFornecedorRestaurado,
+            /** Compra anterior à V20: não se sabe o que havia antes, e os valores dela continuam no cadastro. */
+            boolean conferirPrecos
+    ) {
+    }
+
     /** Movimentações do mesmo dia, produto e tipo somadas numa linha. */
     public record MovimentacaoAgrupadaResponse(
             LocalDate data,
@@ -98,7 +118,11 @@ public final class MovimentacaoDtos {
             Integer unidadesPorEmbalagem,
             String documento,
             String observacao,
-            OffsetDateTime dataMovimentacao
+            OffsetDateTime dataMovimentacao,
+            /** Só em compras canceladas. */
+            OffsetDateTime canceladaEm,
+            String canceladaPor,
+            String motivoCancelamento
     ) {
         public static MovimentacaoResponse from(Movimentacao m) {
             var p = m.getProduto();
@@ -108,7 +132,9 @@ public final class MovimentacaoDtos {
                     m.getSaldoAnterior(), m.getSaldoPosterior(), m.getCustoUnitario(),
                     f == null ? null : f.getId(), f == null ? null : f.getNome(),
                     m.getPrecoEmbalagem(), m.getUnidadesPorEmbalagem(),
-                    m.getDocumento(), m.getObservacao(), m.getDataMovimentacao());
+                    m.getDocumento(), m.getObservacao(), m.getDataMovimentacao(),
+                    m.getCanceladaEm(), m.getCanceladaPor() == null ? null : m.getCanceladaPor().getNome(),
+                    m.getMotivoCancelamento());
         }
     }
 }

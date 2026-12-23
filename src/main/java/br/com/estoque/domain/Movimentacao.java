@@ -1,12 +1,14 @@
 package br.com.estoque.domain;
 
+import br.com.estoque.exception.RegraNegocioException;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 
 /**
- * Registro imutável de cada alteração no saldo de um produto.
+ * Registro de cada alteração no saldo de um produto. Não muda depois de gravado; a compra só pode ser
+ * marcada como cancelada (o saldo é acertado por outra movimentação).
  */
 @Entity
 @Table(name = "movimentacao")
@@ -51,6 +53,27 @@ public class Movimentacao {
     @Column(name = "unidades_por_embalagem", updatable = false)
     private Integer unidadesPorEmbalagem;
 
+    /** Custo do produto antes desta entrada. Null se ela não informou custo ou é anterior à V20. */
+    @Column(name = "custo_anterior", precision = 12, scale = 2, updatable = false)
+    private BigDecimal custoAnterior;
+
+    /** Preço do fornecedor no cadastro antes desta compra. Unidades null: ele ainda não era do produto. */
+    @Column(name = "preco_embalagem_anterior", precision = 12, scale = 2, updatable = false)
+    private BigDecimal precoEmbalagemAnterior;
+
+    @Column(name = "unidades_anterior", updatable = false)
+    private Integer unidadesAnterior;
+
+    @Column(name = "cancelada_em")
+    private OffsetDateTime canceladaEm;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancelada_por_id")
+    private Usuario canceladaPor;
+
+    @Column(name = "motivo_cancelamento", length = 500)
+    private String motivoCancelamento;
+
     @Column(length = 60, updatable = false)
     private String documento;
 
@@ -76,11 +99,46 @@ public class Movimentacao {
         this.observacao = observacao;
     }
 
-    /** Chamar antes de gravar: depois, a movimentação não muda. */
-    public void registrarCompra(Produto.Oferta compra) {
+    /** Chamar antes de gravar. */
+    public void guardarCustoAnterior(BigDecimal custoAnterior) {
+        this.custoAnterior = custoAnterior;
+    }
+
+    /** Chamar antes de gravar. A oferta anterior é a do cadastro; null se o fornecedor não era do produto. */
+    public void registrarCompra(Produto.Oferta compra, Produto.Oferta anterior) {
+        if (anterior != null) {
+            this.precoEmbalagemAnterior = anterior.precoEmbalagem();
+            this.unidadesAnterior = anterior.unidadesPorEmbalagem();
+        }
         this.fornecedor = compra.fornecedor();
         this.precoEmbalagem = compra.precoEmbalagem();
         this.unidadesPorEmbalagem = compra.unidadesPorEmbalagem();
+    }
+
+    public void cancelarCompra(String motivo, Usuario usuario) {
+        if (fornecedor == null) {
+            throw new RegraNegocioException("Só compras podem ser canceladas. Para corrigir o saldo, registre um ajuste");
+        }
+        if (isCancelada()) {
+            throw new RegraNegocioException("Esta compra já foi cancelada");
+        }
+        this.motivoCancelamento = motivo.trim();
+        this.canceladaPor = usuario;
+        this.canceladaEm = OffsetDateTime.now();
+    }
+
+    public boolean isCancelada() {
+        return canceladaEm != null;
+    }
+
+    /** Oferta gravada nesta compra. */
+    public Produto.Oferta getOferta() {
+        return new Produto.Oferta(fornecedor, precoEmbalagem, unidadesPorEmbalagem);
+    }
+
+    /** Oferta do cadastro antes desta compra; null se o fornecedor ainda não era do produto. */
+    public Produto.Oferta getOfertaAnterior() {
+        return unidadesAnterior == null ? null : new Produto.Oferta(fornecedor, precoEmbalagemAnterior, unidadesAnterior);
     }
 
     @PrePersist
@@ -101,6 +159,10 @@ public class Movimentacao {
     public Fornecedor getFornecedor() { return fornecedor; }
     public BigDecimal getPrecoEmbalagem() { return precoEmbalagem; }
     public Integer getUnidadesPorEmbalagem() { return unidadesPorEmbalagem; }
+    public BigDecimal getCustoAnterior() { return custoAnterior; }
+    public OffsetDateTime getCanceladaEm() { return canceladaEm; }
+    public Usuario getCanceladaPor() { return canceladaPor; }
+    public String getMotivoCancelamento() { return motivoCancelamento; }
     public String getDocumento() { return documento; }
     public String getObservacao() { return observacao; }
     public OffsetDateTime getDataMovimentacao() { return dataMovimentacao; }

@@ -28,6 +28,12 @@ assert {
   res.status: eq 201
 }
 
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("movimentacaoId", res.body.id);
+  }
+}
+
 docs {
   `quantidade` é o total de unidades (aqui, 2 packs de 12) e deve fechar embalagens inteiras.
   O preço pago atualiza o custo do produto e o preço desse fornecedor no cadastro dele.

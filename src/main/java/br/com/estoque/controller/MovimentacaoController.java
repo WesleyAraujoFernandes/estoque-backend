@@ -1,10 +1,13 @@
 package br.com.estoque.controller;
 
 import br.com.estoque.domain.TipoMovimentacao;
+import br.com.estoque.dto.MovimentacaoDtos.CancelamentoCompraResponse;
+import br.com.estoque.dto.MovimentacaoDtos.CancelarCompraRequest;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoAgrupadaResponse;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoRequest;
 import br.com.estoque.dto.MovimentacaoDtos.MovimentacaoResponse;
 import br.com.estoque.dto.PageResponse;
+import br.com.estoque.security.UsuarioLogado;
 import br.com.estoque.service.MovimentacaoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +18,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
@@ -22,6 +26,7 @@ import java.time.LocalDate;
 
 /**
  * Leitura e registro de movimentações: qualquer perfil (ADMIN, GERENTE e OPERADOR).
+ * Cancelar compras: só ADMIN e GERENTE.
  */
 @RestController
 @RequestMapping("/api/movimentacoes")
@@ -69,5 +74,13 @@ public class MovimentacaoController {
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(mov.id()).toUri();
         return ResponseEntity.created(location).body(mov);
+    }
+
+    @PreAuthorize("hasAnyRole('ADMIN', 'GERENTE')")
+    @PostMapping("/{id}/cancelar")
+    @Operation(summary = "Cancela uma compra: tira os itens do estoque e desfaz o custo e o preço do fornecedor")
+    public CancelamentoCompraResponse cancelarCompra(@PathVariable Long id,
+            @Valid @RequestBody CancelarCompraRequest req, Authentication auth) {
+        return service.cancelarCompra(id, req.motivo(), UsuarioLogado.id(auth));
     }
 }

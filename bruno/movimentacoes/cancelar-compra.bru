@@ -1,0 +1,25 @@
+meta {
+  name: Cancelar compra
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/movimentacoes/{{movimentacaoId}}/cancelar
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "motivo": "Lançada por engano"
+  }
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  Só ADMIN e GERENTE. Usa a última movimentação registrada (rode antes Registrar compra).
+}

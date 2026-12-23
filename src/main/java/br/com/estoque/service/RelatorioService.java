@@ -6,6 +6,7 @@ import br.com.estoque.domain.UnidadeMedida;
 import br.com.estoque.dto.RelatorioDtos.AjusteEstoque;
 import br.com.estoque.dto.RelatorioDtos.CancelamentosResponse;
 import br.com.estoque.dto.RelatorioDtos.ComandaCancelada;
+import br.com.estoque.dto.RelatorioDtos.CompraCancelada;
 import br.com.estoque.dto.RelatorioDtos.CompraItem;
 import br.com.estoque.dto.RelatorioDtos.CompraPorDia;
 import br.com.estoque.dto.RelatorioDtos.CompraPorFornecedor;
@@ -232,7 +233,7 @@ public class RelatorioService {
                 FROM movimentacao m
                 JOIN fornecedor f ON f.id = m.fornecedor_id
                 JOIN produto pr ON pr.id = m.produto_id
-                WHERE m.data_movimentacao >= :ini AND m.data_movimentacao < :fim
+                WHERE m.data_movimentacao >= :ini AND m.data_movimentacao < :fim AND m.cancelada_em IS NULL
                   AND (CAST(:fornecedor AS BIGINT) IS NULL OR f.id = :fornecedor)
                 ORDER BY m.data_movimentacao DESC, m.id DESC
                 """, p, (rs, n) -> {
@@ -244,8 +245,7 @@ public class RelatorioService {
                     rs.getLong("produto_id"), rs.getString("sku"), rs.getString("produto"),
                     UnidadeMedida.valueOf(rs.getString("unidade")), quantidade, preco, unidades,
                     porUnidade(preco, unidades),
-                    // A quantidade sempre fecha embalagens inteiras
-                    dinheiro(preco.multiply(BigDecimal.valueOf(quantidade / unidades))),
+                    totalCompra(preco, quantidade, unidades),
                     rs.getString("documento"));
         });
 
@@ -253,7 +253,7 @@ public class RelatorioService {
         jdbc.query("""
                 SELECT DISTINCT ON (produto_id) produto_id, preco_embalagem, unidades_por_embalagem
                 FROM movimentacao
-                WHERE fornecedor_id IS NOT NULL AND data_movimentacao < :ini
+                WHERE fornecedor_id IS NOT NULL AND cancelada_em IS NULL AND data_movimentacao < :ini
                   AND (CAST(:fornecedor AS BIGINT) IS NULL OR fornecedor_id = :fornecedor)
                 ORDER BY produto_id, data_movimentacao DESC, id DESC
                 """, p, rs -> {
@@ -308,6 +308,11 @@ public class RelatorioService {
 
     private static BigDecimal totalCompras(List<CompraItem> itens) {
         return soma(itens.stream().map(CompraItem::total).toList());
+    }
+
+    /** A quantidade sempre fecha embalagens inteiras. */
+    private static BigDecimal totalCompra(BigDecimal precoEmbalagem, int quantidade, int unidades) {
+        return dinheiro(precoEmbalagem.multiply(BigDecimal.valueOf(quantidade / unidades)));
     }
 
     private static BigDecimal porUnidade(BigDecimal precoEmbalagem, int unidades) {
@@ -379,7 +384,23 @@ public class RelatorioService {
         });
         BigDecimal perdas = soma(ajustes.stream().map(AjusteEstoque::valorCusto).filter(v -> v.signum() < 0).toList());
 
-        return new CancelamentosResponse(inicio, fim, comandas, itens, ajustes, perdas.negate());
+        List<CompraCancelada> compras = jdbc.query("""
+                SELECT m.id, m.data_movimentacao, f.nome AS fornecedor, pr.nome AS produto, m.quantidade,
+                       m.preco_embalagem, m.unidades_por_embalagem, m.motivo_cancelamento,
+                       u.nome AS usuario, m.cancelada_em
+                FROM movimentacao m
+                JOIN fornecedor f ON f.id = m.fornecedor_id
+                JOIN produto pr ON pr.id = m.produto_id
+                JOIN usuario u ON u.id = m.cancelada_por_id
+                WHERE m.cancelada_em >= :ini AND m.cancelada_em < :fim
+                ORDER BY m.cancelada_em DESC
+                """, p, (rs, n) -> new CompraCancelada(rs.getLong("id"), data(rs, "data_movimentacao"),
+                rs.getString("fornecedor"), rs.getString("produto"), rs.getInt("quantidade"),
+                totalCompra(rs.getBigDecimal("preco_embalagem"), rs.getInt("quantidade"),
+                        rs.getInt("unidades_por_embalagem")),
+                rs.getString("motivo_cancelamento"), rs.getString("usuario"), data(rs, "cancelada_em")));
+
+        return new CancelamentosResponse(inicio, fim, comandas, itens, ajustes, compras, perdas.negate());
     }
 
     // ---------- Apoio ----------

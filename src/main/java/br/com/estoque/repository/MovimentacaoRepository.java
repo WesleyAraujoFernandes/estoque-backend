@@ -15,14 +15,15 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Long>, JpaSpecificationExecutor<Movimentacao> {
 
     @Override
-    @EntityGraph(attributePaths = {"produto", "fornecedor"})
+    @EntityGraph(attributePaths = {"produto", "fornecedor", "canceladaPor"})
     Page<Movimentacao> findAll(Specification<Movimentacao> spec, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"produto", "fornecedor"})
+    @EntityGraph(attributePaths = {"produto", "fornecedor", "canceladaPor"})
     List<Movimentacao> findByIdIn(Collection<Long> ids);
 
     /** Movimentações do mesmo dia (local), produto e tipo. */
@@ -66,6 +67,12 @@ public interface MovimentacaoRepository extends JpaRepository<Movimentacao, Long
     Page<Grupo> agrupar(@Param("produtoId") Long produtoId, @Param("tipo") String tipo,
                         @Param("inicio") OffsetDateTime inicio, @Param("fim") OffsetDateTime fim,
                         @Param("zona") String zona, Pageable pageable);
+
+    @Query("select m.produto.id from Movimentacao m where m.id = :id")
+    Optional<Long> buscarProdutoId(@Param("id") Long id);
+
+    /** Entradas que mudaram o custo do produto, da mais recente para a mais antiga. */
+    List<Movimentacao> findByProdutoIdAndCustoUnitarioIsNotNullOrderByIdDesc(Long produtoId);
 
     boolean existsByFornecedorId(Long fornecedorId);
 
