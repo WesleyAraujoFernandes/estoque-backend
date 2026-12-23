@@ -198,8 +198,6 @@ body#keycloak-bg {
 
 .pf-v5-c-login__main .pf-v5-c-form-control::before,
 .pf-v5-c-login__main .pf-v5-c-form-control::after,
-.pf-v5-c-login__main .pf-v5-c-input-group__item::before,
-.pf-v5-c-login__main .pf-v5-c-input-group__item::after,
 .pf-v5-c-login__main .pf-v5-c-button::before,
 .pf-v5-c-login__main .pf-v5-c-button::after {
   border: 0;
@@ -231,6 +229,11 @@ body#keycloak-bg {
 .pf-v5-c-login__main .pf-v5-c-input-group {
   gap: 0.5rem;
   background: none;
+}
+
+/* No modo escuro, o tema padrão separa os itens com uma linha */
+.pf-v5-c-login__main .pf-v5-c-input-group > * + * {
+  border-inline-start: 0;
 }
 
 .pf-v5-c-login__main .pf-v5-c-button.pf-m-control {
