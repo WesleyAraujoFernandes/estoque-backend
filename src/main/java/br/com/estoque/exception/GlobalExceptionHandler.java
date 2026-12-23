@@ -58,6 +58,13 @@ public class GlobalExceptionHandler {
                 "A operação viola uma restrição do banco de dados (registro duplicado ou em uso).");
     }
 
+    @ExceptionHandler(KeycloakIndisponivelException.class)
+    ProblemDetail keycloakIndisponivel(KeycloakIndisponivelException ex) {
+        log.error("Keycloak indisponível: {}", ex.getMessage());
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Serviço de login indisponível",
+                "O serviço de login não respondeu. Nada foi alterado; tente novamente em instantes.");
+    }
+
     /** 401: login com e-mail/senha errados, token ausente, inválido ou expirado, usuário inativo. */
     @ExceptionHandler(AuthenticationException.class)
     ProblemDetail naoAutenticado(AuthenticationException ex) {

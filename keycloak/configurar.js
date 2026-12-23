@@ -62,6 +62,8 @@ async function configurarRealm() {
     defaultLocale: 'pt-BR',
     // Quem cadastra usuários é o StockOnYou
     registrationAllowed: false,
+    // O nome de usuário é o e-mail e o acompanha quando ele muda
+    registrationEmailAsUsername: true,
     // 5 senhas erradas seguidas: bloqueio temporário, que cresce até 15 minutos
     bruteForceProtected: true,
     permanentLockout: false,

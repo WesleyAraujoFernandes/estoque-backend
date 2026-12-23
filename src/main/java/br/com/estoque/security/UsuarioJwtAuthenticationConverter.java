@@ -8,14 +8,14 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Transforma um JWT válido em usuário autenticado.
- * O perfil é lido do banco a cada requisição (consulta pela chave primária), e não do token.
+ * O perfil é lido do banco a cada requisição (consulta por coluna única), e não do token.
  * Assim, se um ADMIN inativar um usuário ou trocar o perfil dele, a mudança vale na hora,
  * sem esperar o token expirar.
  */
@@ -30,16 +30,20 @@ public class UsuarioJwtAuthenticationConverter implements Converter<Jwt, Abstrac
 
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        Object uid = jwt.getClaim(JwtService.CLAIM_USUARIO_ID);
-        if (!(uid instanceof Number numero)) {
-            throw new InvalidBearerTokenException("Token sem identificação do usuário");
-        }
-        Usuario usuario = repository.findById(numero.longValue())
-                .orElseThrow(() -> new InvalidBearerTokenException("Usuário do token não existe mais"));
+        Usuario usuario = localizar(jwt)
+                .orElseThrow(() -> new InvalidBearerTokenException("Token de quem não é usuário do sistema"));
         if (!usuario.isAtivo()) {
             throw new DisabledException("Usuário inativo");
         }
         var perfis = List.of(new SimpleGrantedAuthority("ROLE_" + usuario.getPerfil().name()));
-        return new JwtAuthenticationToken(jwt, perfis, usuario.getEmail());
+        return new UsuarioAutenticado(jwt, perfis, usuario.getEmail(), usuario.getId());
+    }
+
+    /** Token do login antigo traz o id do usuário; o do Keycloak traz o id de lá em "sub". */
+    private Optional<Usuario> localizar(Jwt jwt) {
+        if (jwt.getClaim(JwtService.CLAIM_USUARIO_ID) instanceof Number id) {
+            return repository.findById(id.longValue());
+        }
+        return repository.findByKeycloakId(jwt.getSubject());
     }
 }

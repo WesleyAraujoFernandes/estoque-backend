@@ -9,6 +9,7 @@ import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
 import br.com.estoque.exception.RegraNegocioException;
 import br.com.estoque.repository.UsuarioRepository;
+import br.com.estoque.security.KeycloakUsuarios;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -22,10 +23,13 @@ public class UsuarioService {
 
     private final UsuarioRepository repository;
     private final PasswordEncoder passwordEncoder;
+    private final KeycloakUsuarios keycloak;
 
-    public UsuarioService(UsuarioRepository repository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository repository, PasswordEncoder passwordEncoder,
+            KeycloakUsuarios keycloak) {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
+        this.keycloak = keycloak;
     }
 
     public List<UsuarioResponse> listar() {
@@ -36,6 +40,7 @@ public class UsuarioService {
         return UsuarioResponse.from(obter(id));
     }
 
+    /** A senha é provisória: o Keycloak pede a troca no primeiro acesso. */
     @Transactional
     public UsuarioResponse criar(UsuarioCriacaoRequest req) {
         String email = normalizarEmail(req.email());
@@ -43,7 +48,17 @@ public class UsuarioService {
             throw new ConflitoException("Já existe um usuário com o e-mail '" + email + "'");
         }
         Usuario usuario = new Usuario(req.nome().trim(), email, passwordEncoder.encode(req.senha()), req.perfil());
-        return UsuarioResponse.from(repository.save(usuario));
+        // Grava antes, para um erro do banco aparecer sem ter criado nada no Keycloak
+        repository.saveAndFlush(usuario);
+        String keycloakId = keycloak.criar(usuario.getNome(), email, true, req.senha());
+        try {
+            usuario.vincularKeycloak(keycloakId);
+            repository.saveAndFlush(usuario);
+        } catch (RuntimeException ex) {
+            keycloak.excluir(keycloakId);
+            throw ex;
+        }
+        return UsuarioResponse.from(usuario);
     }
 
     /**
@@ -66,16 +81,25 @@ public class UsuarioService {
             throw new RegraNegocioException("O sistema precisa de pelo menos um ADMIN ativo");
         }
         usuario.atualizar(req.nome().trim(), email, req.perfil(), req.ativo());
+        repository.saveAndFlush(usuario);
+        // Se o Keycloak falhar, a alteração no banco é desfeita
+        if (usuario.getKeycloakId() != null) {
+            keycloak.atualizar(usuario.getKeycloakId(), usuario.getNome(), email, usuario.isAtivo());
+        }
         return UsuarioResponse.from(usuario);
     }
 
-    /** Usado pelo ADMIN para definir uma nova senha para outro usuário. */
+    /** Usado pelo ADMIN: define uma senha provisória, que o usuário troca no próximo acesso. */
     @Transactional
     public void redefinirSenha(Long id, String novaSenha) {
-        obter(id).alterarSenha(passwordEncoder.encode(novaSenha));
+        Usuario usuario = obter(id);
+        usuario.alterarSenha(passwordEncoder.encode(novaSenha));
+        if (usuario.getKeycloakId() != null) {
+            keycloak.redefinirSenha(usuario.getKeycloakId(), novaSenha);
+        }
     }
 
-    /** Usado pelo próprio usuário: exige a senha atual. */
+    /** Senha do login antigo. No Keycloak, o próprio usuário troca a senha por lá. */
     @Transactional
     public void alterarMinhaSenha(Long idLogado, String senhaAtual, String novaSenha) {
         Usuario usuario = obter(idLogado);

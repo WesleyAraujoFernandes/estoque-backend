@@ -8,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
  * para que seja possível fazer o primeiro login e cadastrar os demais usuários.
  */
 @Component
+@Order(10) // antes do VinculoKeycloakRunner
 public class AdminInicialRunner implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminInicialRunner.class);

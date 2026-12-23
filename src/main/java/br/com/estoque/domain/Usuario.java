@@ -35,6 +35,10 @@ public class Usuario {
     @Column(name = "atualizado_em", nullable = false)
     private OffsetDateTime atualizadoEm;
 
+    /** Id no Keycloak, que faz o login (claim "sub" do token). Nulo até o vínculo ser criado. */
+    @Column(name = "keycloak_id", length = 36)
+    private String keycloakId;
+
     protected Usuario() {
     }
 
@@ -67,6 +71,10 @@ public class Usuario {
         this.senha = senhaHash;
     }
 
+    public void vincularKeycloak(String keycloakId) {
+        this.keycloakId = keycloakId;
+    }
+
     public boolean isAdminAtivo() {
         return ativo && perfil == Perfil.ADMIN;
     }
@@ -77,6 +85,7 @@ public class Usuario {
     public String getSenha() { return senha; }
     public Perfil getPerfil() { return perfil; }
     public boolean isAtivo() { return ativo; }
+    public String getKeycloakId() { return keycloakId; }
     public OffsetDateTime getCriadoEm() { return criadoEm; }
     public OffsetDateTime getAtualizadoEm() { return atualizadoEm; }
 }
