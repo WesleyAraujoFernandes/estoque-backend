@@ -6,6 +6,9 @@
 // Credenciais de administrador: KEYCLOAK_ADMIN e KEYCLOAK_ADMIN_PASSWORD; sem elas, são lidas
 // do contêiner (KEYCLOAK_CONTAINER). A chave do cliente do backend fica em keycloak.properties,
 // na raiz do projeto, fora do Git.
+//
+// E-mail do "Esqueci minha senha": preencha email.properties, na raiz do projeto, também fora do
+// Git (modelo em keycloak/email.exemplo.properties).
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -17,6 +20,8 @@ const CONTEINER = env.KEYCLOAK_CONTAINER || 'keycloak-estoque';
 const FRONTEND = (env.FRONTEND_URL || 'http://localhost:4200').replace(/\/$/, '');
 const API = (env.API_URL || 'http://localhost:8080').replace(/\/$/, '');
 const ARQUIVO_CHAVE = env.KEYCLOAK_ARQUIVO_CHAVE || path.join(__dirname, '..', 'keycloak.properties');
+
+const ARQUIVO_EMAIL = env.KEYCLOAK_ARQUIVO_EMAIL || path.join(__dirname, '..', 'email.properties');
 
 const CLIENTE_FRONTEND = 'estoque-app';
 const CLIENTE_TESTES = 'estoque-testes';
@@ -211,20 +216,46 @@ async function configurarClientes(escopoId) {
   );
 }
 
-/** Envio de e-mail (necessário para "Esqueci minha senha"). Sem MAIL_HOST, não altera nada. */
+/** Lê email.properties (CHAVE=valor); variáveis de ambiente têm prioridade. */
+function lerEmail() {
+  const arquivo = {};
+  if (fs.existsSync(ARQUIVO_EMAIL)) {
+    for (const linha of fs.readFileSync(ARQUIVO_EMAIL, 'utf8').split(/\r?\n/)) {
+      const m = linha.match(/^\s*(MAIL_\w+)\s*=\s*(.*?)\s*$/);
+      if (m) arquivo[m[1]] = m[2];
+    }
+  }
+  const valor = (nome, padrao = '') => env[nome] || arquivo[nome] || padrao;
+  const email = {
+    host: valor('MAIL_HOST'),
+    port: valor('MAIL_PORT', '587'),
+    usuario: valor('MAIL_USERNAME'),
+    senha: valor('MAIL_PASSWORD'),
+    starttls: valor('MAIL_STARTTLS', 'true'),
+  };
+  email.remetente = valor('MAIL_FROM', email.usuario);
+  // O Google mostra a senha de app em grupos de 4 letras; os espaços não fazem parte dela
+  if (email.host === 'smtp.gmail.com') email.senha = email.senha.replace(/\s/g, '');
+  return email;
+}
+
+/** Envio de e-mail (necessário para "Esqueci minha senha"). Sem os dados, não altera nada. */
 async function configurarEmail() {
-  if (!env.MAIL_HOST) return false;
+  const email = lerEmail();
+  if (!email.host || !email.remetente || (email.usuario && !email.senha)) return false;
   await chamar('PUT', '', {
     resetPasswordAllowed: true,
+    // Validade do link enviado por e-mail
+    actionTokenGeneratedByUserLifespan: 15 * 60,
     smtpServer: {
-      host: env.MAIL_HOST,
-      port: env.MAIL_PORT || '587',
-      from: env.MAIL_FROM || env.MAIL_USERNAME,
+      host: email.host,
+      port: email.port,
+      from: email.remetente,
       fromDisplayName: 'StockOnYou',
-      starttls: env.MAIL_STARTTLS || 'true',
-      auth: String(Boolean(env.MAIL_USERNAME)),
-      user: env.MAIL_USERNAME || '',
-      password: env.MAIL_PASSWORD || '',
+      starttls: email.starttls,
+      auth: String(Boolean(email.usuario)),
+      user: email.usuario,
+      password: email.senha,
     },
   });
   return true;
@@ -237,7 +268,9 @@ async function configurarEmail() {
   const email = await configurarEmail();
   console.log(`Realm ${REALM} configurado em ${URL_KC}.`);
   console.log(`Chave do backend gravada em ${ARQUIVO_CHAVE}.`);
-  if (!email) console.log('E-mail não configurado (sem MAIL_HOST): "Esqueci minha senha" continua desligado.');
+  console.log(email
+    ? 'E-mail configurado: "Esqueci minha senha" ligado.'
+    : 'E-mail não alterado: preencha email.properties (modelo em keycloak/email.exemplo.properties).');
 })().catch((e) => {
   console.error(e.message);
   process.exit(1);

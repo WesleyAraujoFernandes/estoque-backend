@@ -60,7 +60,8 @@ node keycloak/configurar.js
 
 O script cria ou corrige o realm e os clientes, e pode ser repetido. A chave que o backend usa para cadastrar
 usuários fica em `keycloak.properties`, fora do Git; em produção, use `KEYCLOAK_CLIENT_SECRET`.
-Para ligar o "Esqueci minha senha", execute-o com `MAIL_HOST`, `MAIL_USERNAME` e `MAIL_PASSWORD`.
+Para ligar o "Esqueci minha senha", copie `keycloak/email.exemplo.properties` para `email.properties` (fora do Git),
+preencha e execute o script de novo. No Gmail, use uma senha de app. O link do e-mail vale 15 minutos.
 
 Ao subir, a API leva para o Keycloak os usuários que ainda não estão lá. O administrador entra com `ADMIN_EMAIL` e
 `ADMIN_SENHA` e cria outra senha no primeiro acesso; os demais dependem de um ADMIN definir uma senha provisória.
