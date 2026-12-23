@@ -1,0 +1,244 @@
+// Configura o Keycloak para o StockOnYou. Pode ser executado quantas vezes for preciso:
+// cria o que falta e corrige o que estiver diferente. Não mexe nos usuários do realm.
+//
+//   node keycloak/configurar.js
+//
+// Credenciais de administrador: KEYCLOAK_ADMIN e KEYCLOAK_ADMIN_PASSWORD; sem elas, são lidas
+// do contêiner (KEYCLOAK_CONTAINER). A chave do cliente do backend fica em keycloak.properties,
+// na raiz do projeto, fora do Git.
+const { execFileSync } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const env = process.env;
+const URL_KC = (env.KEYCLOAK_URL || 'http://localhost:8091').replace(/\/$/, '');
+const REALM = env.KEYCLOAK_REALM || 'estoque-realm';
+const CONTEINER = env.KEYCLOAK_CONTAINER || 'keycloak-estoque';
+const FRONTEND = (env.FRONTEND_URL || 'http://localhost:4200').replace(/\/$/, '');
+const API = (env.API_URL || 'http://localhost:8080').replace(/\/$/, '');
+const ARQUIVO_CHAVE = env.KEYCLOAK_ARQUIVO_CHAVE || path.join(__dirname, '..', 'keycloak.properties');
+
+const CLIENTE_FRONTEND = 'estoque-app';
+const CLIENTE_TESTES = 'estoque-testes';
+const CLIENTE_BACKEND = 'estoque-backend';
+const ESCOPO_API = 'estoque-api';
+
+let token;
+
+async function chamar(metodo, caminho, corpo) {
+  const resp = await fetch(`${URL_KC}/admin/realms/${REALM}${caminho}`, {
+    method: metodo,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: corpo === undefined ? undefined : JSON.stringify(corpo),
+  });
+  const texto = await resp.text();
+  if (!resp.ok) throw new Error(`${metodo} ${caminho}: HTTP ${resp.status} ${texto}`);
+  return texto ? JSON.parse(texto) : null;
+}
+
+function doConteiner(variavel) {
+  return execFileSync('docker', ['exec', CONTEINER, 'printenv', variavel], { encoding: 'utf8' }).trim();
+}
+
+async function entrar() {
+  const resp = await fetch(`${URL_KC}/realms/master/protocol/openid-connect/token`, {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'password',
+      client_id: 'admin-cli',
+      username: env.KEYCLOAK_ADMIN || doConteiner('KEYCLOAK_ADMIN'),
+      password: env.KEYCLOAK_ADMIN_PASSWORD || doConteiner('KEYCLOAK_ADMIN_PASSWORD'),
+    }),
+  });
+  if (!resp.ok) throw new Error(`Login de administrador recusado (HTTP ${resp.status})`);
+  token = (await resp.json()).access_token;
+}
+
+async function configurarRealm() {
+  const existe = await fetch(`${URL_KC}/admin/realms/${REALM}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (existe.status === 404) {
+    const resp = await fetch(`${URL_KC}/admin/realms`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ realm: REALM, enabled: true }),
+    });
+    if (!resp.ok) throw new Error(`Criação do realm: HTTP ${resp.status} ${await resp.text()}`);
+    await entrar(); // o token anterior não vale para o realm novo
+  }
+  await chamar('PUT', '', {
+    displayName: 'StockOnYou',
+    internationalizationEnabled: true,
+    supportedLocales: ['pt-BR'],
+    defaultLocale: 'pt-BR',
+    // Quem cadastra usuários é o StockOnYou
+    registrationAllowed: false,
+    // O nome de usuário é o e-mail e o acompanha quando ele muda
+    registrationEmailAsUsername: true,
+    // 5 senhas erradas seguidas: bloqueio temporário, que cresce até 15 minutos
+    bruteForceProtected: true,
+    permanentLockout: false,
+    failureFactor: 5,
+    waitIncrementSeconds: 60,
+    maxFailureWaitSeconds: 900,
+    // Mesma regra que o sistema já usava
+    passwordPolicy: 'length(8) and maxLength(72) and notUsername and notEmail',
+    // Token curto, renovado pelo frontend. Sem uso por 8 h ou depois de 12 h, exige novo login
+    accessTokenLifespan: 300,
+    ssoSessionIdleTimeout: 8 * 3600,
+    ssoSessionMaxLifespan: 12 * 3600,
+    // Registro de acessos (entradas, saídas e tentativas recusadas) por 30 dias
+    eventsEnabled: true,
+    eventsExpiration: 30 * 24 * 3600,
+  });
+
+  // Nome e e-mail são alterados só pelo StockOnYou, para os dois cadastros não divergirem.
+  // O sistema tem um único campo de nome, então o sobrenome deixa de ser obrigatório.
+  const perfil = await chamar('GET', '/users/profile');
+  for (const atributo of perfil.attributes) {
+    if (['username', 'email', 'firstName', 'lastName'].includes(atributo.name)) {
+      atributo.permissions.edit = ['admin'];
+    }
+    if (atributo.name === 'lastName') delete atributo.required;
+  }
+  await chamar('PUT', '/users/profile', perfil);
+}
+
+/** Escopo que põe a API como destinatária (aud) do token; a API recusa token sem isso. */
+async function configurarEscopo() {
+  const buscar = async () => (await chamar('GET', '/client-scopes')).find((e) => e.name === ESCOPO_API);
+  let escopo = await buscar();
+  if (!escopo) {
+    await chamar('POST', '/client-scopes', {
+      name: ESCOPO_API,
+      description: 'Acesso à API do StockOnYou',
+      protocol: 'openid-connect',
+      attributes: { 'include.in.token.scope': 'false', 'display.on.consent.screen': 'false' },
+    });
+    escopo = await buscar();
+  }
+  const mapeadores = await chamar('GET', `/client-scopes/${escopo.id}/protocol-mappers/models`);
+  if (!mapeadores.some((m) => m.name === 'destinatario-api')) {
+    await chamar('POST', `/client-scopes/${escopo.id}/protocol-mappers/models`, {
+      name: 'destinatario-api',
+      protocol: 'openid-connect',
+      protocolMapper: 'oidc-audience-mapper',
+      config: {
+        'included.custom.audience': ESCOPO_API,
+        'access.token.claim': 'true',
+        'id.token.claim': 'false',
+        'introspection.token.claim': 'true',
+      },
+    });
+  }
+  return escopo.id;
+}
+
+async function salvarCliente(clientId, dados) {
+  const buscar = async () => (await chamar('GET', `/clients?clientId=${clientId}`))[0];
+  let atual = await buscar();
+  if (!atual) {
+    await chamar('POST', '/clients', { clientId, protocol: 'openid-connect', ...dados });
+    atual = await buscar();
+  } else {
+    await chamar('PUT', `/clients/${atual.id}`, {
+      ...atual,
+      ...dados,
+      attributes: { ...atual.attributes, ...dados.attributes },
+    });
+  }
+  return atual.id;
+}
+
+/** Cliente público (sem chave): só Authorization Code com PKCE. */
+const clientePublico = (dados) => ({
+  enabled: true,
+  publicClient: true,
+  standardFlowEnabled: true,
+  implicitFlowEnabled: false,
+  directAccessGrantsEnabled: false,
+  serviceAccountsEnabled: false,
+  fullScopeAllowed: false,
+  ...dados,
+  attributes: { 'pkce.code.challenge.method': 'S256', ...dados.attributes },
+});
+
+async function configurarClientes(escopoId) {
+  const frontend = await salvarCliente(CLIENTE_FRONTEND, clientePublico({
+    name: 'StockOnYou',
+    rootUrl: FRONTEND,
+    baseUrl: FRONTEND,
+    adminUrl: '',
+    redirectUris: [`${FRONTEND}/*`],
+    webOrigins: [FRONTEND],
+    attributes: { 'post.logout.redirect.uris': `${FRONTEND}/*` },
+  }));
+  const testes = await salvarCliente(CLIENTE_TESTES, clientePublico({
+    name: 'StockOnYou (Swagger, Bruno e Postman)',
+    redirectUris: [
+      `${API}/swagger-ui/oauth2-redirect.html`,
+      `${API}/callback`,
+      'https://oauth.pstmn.io/v1/callback',
+    ],
+    webOrigins: [API],
+  }));
+  for (const id of [frontend, testes]) {
+    await chamar('PUT', `/clients/${id}/default-client-scopes/${escopoId}`);
+  }
+
+  // Cliente do backend: não faz login de pessoas, só administra os usuários deste realm
+  const backend = await salvarCliente(CLIENTE_BACKEND, {
+    name: 'StockOnYou (cadastro de usuários)',
+    enabled: true,
+    publicClient: false,
+    clientAuthenticatorType: 'client-secret',
+    standardFlowEnabled: false,
+    implicitFlowEnabled: false,
+    directAccessGrantsEnabled: false,
+    serviceAccountsEnabled: true,
+    redirectUris: [],
+    webOrigins: [],
+  });
+  const conta = await chamar('GET', `/clients/${backend}/service-account-user`);
+  const [gestao] = await chamar('GET', '/clients?clientId=realm-management');
+  const papeis = (await chamar('GET', `/clients/${gestao.id}/roles`)).filter((p) => p.name === 'manage-users');
+  await chamar('POST', `/users/${conta.id}/role-mappings/clients/${gestao.id}`, papeis);
+
+  const { value: chave } = await chamar('GET', `/clients/${backend}/client-secret`);
+  fs.writeFileSync(
+    ARQUIVO_CHAVE,
+    `# Gerado por keycloak/configurar.js. Não versionar.\napp.keycloak.client-secret=${chave}\n`,
+    { mode: 0o600 },
+  );
+}
+
+/** Envio de e-mail (necessário para "Esqueci minha senha"). Sem MAIL_HOST, não altera nada. */
+async function configurarEmail() {
+  if (!env.MAIL_HOST) return false;
+  await chamar('PUT', '', {
+    resetPasswordAllowed: true,
+    smtpServer: {
+      host: env.MAIL_HOST,
+      port: env.MAIL_PORT || '587',
+      from: env.MAIL_FROM || env.MAIL_USERNAME,
+      fromDisplayName: 'StockOnYou',
+      starttls: env.MAIL_STARTTLS || 'true',
+      auth: String(Boolean(env.MAIL_USERNAME)),
+      user: env.MAIL_USERNAME || '',
+      password: env.MAIL_PASSWORD || '',
+    },
+  });
+  return true;
+}
+
+(async () => {
+  await entrar();
+  await configurarRealm();
+  await configurarClientes(await configurarEscopo());
+  const email = await configurarEmail();
+  console.log(`Realm ${REALM} configurado em ${URL_KC}.`);
+  console.log(`Chave do backend gravada em ${ARQUIVO_CHAVE}.`);
+  if (!email) console.log('E-mail não configurado (sem MAIL_HOST): "Esqueci minha senha" continua desligado.');
+})().catch((e) => {
+  console.error(e.message);
+  process.exit(1);
+});

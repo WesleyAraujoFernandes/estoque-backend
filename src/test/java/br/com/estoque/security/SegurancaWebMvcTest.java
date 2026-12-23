@@ -26,6 +26,7 @@ import br.com.estoque.service.MovimentacaoService;
 import br.com.estoque.service.ProdutoService;
 import br.com.estoque.service.RelatorioService;
 import br.com.estoque.service.UsuarioService;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,11 +35,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -64,9 +69,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "app.jwt.secret=chave-de-teste-com-mais-de-32-caracteres-123456",
         "app.jwt.expiracao-minutos=60",
         "app.jwt.emissor=estoque-backend",
-        "app.cors.allowed-origins=http://localhost:4200"
+        "app.cors.allowed-origins=http://localhost:4200",
+        "app.keycloak.realm=teste",
+        "app.keycloak.audiencia=estoque-api"
 })
 class SegurancaWebMvcTest {
+
+    private static final TokensKeycloak KEYCLOAK = new TokensKeycloak();
+
+    @DynamicPropertySource
+    static void keycloak(DynamicPropertyRegistry registro) {
+        registro.add("app.keycloak.url", KEYCLOAK::url);
+    }
+
+    @AfterAll
+    static void pararKeycloak() {
+        KEYCLOAK.parar();
+    }
 
     @Autowired
     private MockMvc mvc;
@@ -107,6 +126,8 @@ class SegurancaWebMvcTest {
         operador = usuario(3L, "operador@estoque.local", Perfil.OPERADOR);
         for (Usuario u : List.of(admin, gerente, operador)) {
             when(usuarioRepository.findById(u.getId())).thenReturn(Optional.of(u));
+            u.vincularKeycloak("kc-" + u.getId());
+            when(usuarioRepository.findByKeycloakId(u.getKeycloakId())).thenReturn(Optional.of(u));
             when(usuarioRepository.findByEmailIgnoreCase(u.getEmail())).thenReturn(Optional.of(u));
         }
         when(produtoService.listar(any(), any())).thenReturn(new PageResponse<>(List.of(), 0, 20, 0, 0));
@@ -184,6 +205,65 @@ class SegurancaWebMvcTest {
                         .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization"))
                 .andExpect(status().isOk())
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200"));
+    }
+
+    // ---------- Token do Keycloak ----------
+
+    private ResultActions consultarCom(String token) throws Exception {
+        return mvc.perform(get("/api/produtos").header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
+    }
+
+    @Test
+    void tokenDoKeycloakEntraComOPerfilDoSistema() throws Exception {
+        consultarCom(KEYCLOAK.token("kc-3")).andExpect(status().isOk());
+        mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, "Bearer " + KEYCLOAK.token("kc-3")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/usuarios").header(HttpHeaders.AUTHORIZATION, "Bearer " + KEYCLOAK.token("kc-1")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void tokenDoKeycloakIdentificaOUsuarioDoSistema() throws Exception {
+        mvc.perform(post("/api/alertas/descartar")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + KEYCLOAK.token("kc-2"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[1]}"))
+                .andExpect(status().isNoContent());
+        verify(alertaService).descartar(2L, List.of(1L));
+    }
+
+    @Test
+    void usuarioInativoNaoEntraComTokenDoKeycloak() throws Exception {
+        operador.atualizar(operador.getNome(), operador.getEmail(), operador.getPerfil(), false);
+        consultarCom(KEYCLOAK.token("kc-3")).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Usuário inativo."));
+    }
+
+    @Test
+    void contaDoRealmSemCadastroNoSistemaNaoEntra() throws Exception {
+        consultarCom(KEYCLOAK.token("outra-conta")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenEmitidoParaOutroSistemaNaoEntra() throws Exception {
+        String emissor = KEYCLOAK.url() + "/realms/teste";
+        consultarCom(KEYCLOAK.token("kc-1", "account", emissor, Instant.now().plusSeconds(300)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void tokenDeOutroEmissorNaoEntra() throws Exception {
+        for (String emissor : List.of("http://outro/realms/teste", "estoque-backend")) {
+            consultarCom(KEYCLOAK.token("kc-1", "estoque-api", emissor, Instant.now().plusSeconds(300)))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Test
+    void tokenVencidoOuForjadoNaoEntra() throws Exception {
+        String emissor = KEYCLOAK.url() + "/realms/teste";
+        consultarCom(KEYCLOAK.token("kc-1", "estoque-api", emissor, Instant.now().minusSeconds(120)))
+                .andExpect(status().isUnauthorized());
+        consultarCom(KEYCLOAK.tokenForjado("kc-1")).andExpect(status().isUnauthorized());
     }
 
     // ---------- Autorização por perfil ----------

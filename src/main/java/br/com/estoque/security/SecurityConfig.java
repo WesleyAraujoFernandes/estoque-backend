@@ -1,5 +1,13 @@
 package br.com.estoque.security;
 
+import com.nimbusds.jwt.JWTParser;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import java.text.ParseException;
+import java.util.List;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,7 +40,8 @@ import javax.crypto.spec.SecretKeySpec;
 /**
  * Autenticação stateless com JWT.
  * <ul>
- * <li>POST /api/auth/login devolve o token (ver AuthController).</li>
+ * <li>O login é feito no Keycloak (OAuth2, Authorization Code com PKCE); a API só confere o
+ * token. POST /api/auth/login é o login antigo, mantido durante a transição.</li>
  * <li>Todas as demais rotas /api/** exigem "Authorization: Bearer
  * &lt;token&gt;".</li>
  * <li>A autorização por perfil está nos próprios controllers,
@@ -41,6 +50,7 @@ import javax.crypto.spec.SecretKeySpec;
  */
 @Configuration
 @EnableMethodSecurity
+@EnableConfigurationProperties(KeycloakProperties.class)
 public class SecurityConfig {
 
     @Bean
@@ -112,13 +122,34 @@ public class SecurityConfig {
         return new NimbusJwtEncoder(new ImmutableSecret<>(jwtSecretKey));
     }
 
+    /**
+     * Aceita os tokens do Keycloak (RS256, conferidos com as chaves públicas do realm) e, durante
+     * a transição, os do login antigo. O emissor do token só escolhe quem confere; cada um valida
+     * assinatura, validade e emissor.
+     */
     @Bean
-    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, @Value("${app.jwt.emissor}") String emissor) {
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
+    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, @Value("${app.jwt.emissor}") String emissor,
+            KeycloakProperties keycloak) {
+        NimbusJwtDecoder loginAntigo = NimbusJwtDecoder.withSecretKey(jwtSecretKey)
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        // Confere expiração e emissor
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(emissor));
-        return decoder;
+        loginAntigo.setJwtValidator(JwtValidators.createDefaultWithIssuer(emissor));
+
+        NimbusJwtDecoder doKeycloak = NimbusJwtDecoder.withJwkSetUri(keycloak.urlChaves()).build();
+        // O token precisa ter sido emitido para esta API, e não para outro sistema do mesmo realm
+        doKeycloak.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(keycloak.emissor()),
+                new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
+                        aud -> aud != null && aud.contains(keycloak.audiencia()))));
+
+        return token -> emissor.equals(emissorDe(token)) ? loginAntigo.decode(token) : doKeycloak.decode(token);
+    }
+
+    private static String emissorDe(String token) {
+        try {
+            return JWTParser.parse(token).getJWTClaimsSet().getIssuer();
+        } catch (ParseException | RuntimeException ex) {
+            throw new BadJwtException("Token malformado", ex);
+        }
     }
 }

@@ -7,11 +7,13 @@ import br.com.estoque.dto.UsuarioDtos.UsuarioCriacaoRequest;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RegraNegocioException;
 import br.com.estoque.repository.UsuarioRepository;
+import br.com.estoque.security.KeycloakUsuarios;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -21,6 +23,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,6 +34,8 @@ class UsuarioServiceTest {
 
     @Mock
     private UsuarioRepository repository;
+    @Mock
+    private KeycloakUsuarios keycloak;
 
     private final PasswordEncoder encoder = PasswordEncoderFactories.createDelegatingPasswordEncoder();
     private UsuarioService service;
@@ -35,16 +43,42 @@ class UsuarioServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UsuarioService(repository, encoder);
+        service = new UsuarioService(repository, encoder, keycloak);
         admin = new Usuario("Admin", "admin@estoque.local", encoder.encode("senha-atual"), Perfil.ADMIN);
         ReflectionTestUtils.setField(admin, "id", 1L);
     }
 
     @Test
     void criaComSenhaCriptografadaEEmailMinusculo() {
-        when(repository.save(any())).thenAnswer(i -> i.getArgument(0));
+        when(keycloak.criar("Ana", "ana@estoque.local", true, "12345678")).thenReturn("kc-ana");
         var resp = service.criar(new UsuarioCriacaoRequest("Ana", " Ana@Estoque.Local ", "12345678", Perfil.OPERADOR));
         assertThat(resp.email()).isEqualTo("ana@estoque.local");
+        verify(repository, times(2)).saveAndFlush(argThat(u -> "kc-ana".equals(u.getKeycloakId())));
+    }
+
+    @Test
+    void desfazNoKeycloakSeNaoConseguirGravarOVinculo() {
+        when(keycloak.criar(any(), any(), anyBoolean(), any())).thenReturn("kc-ana");
+        when(repository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0))
+                .thenThrow(new DataIntegrityViolationException("falhou"));
+        assertThatThrownBy(() -> service.criar(
+                new UsuarioCriacaoRequest("Ana", "ana@estoque.local", "12345678", Perfil.OPERADOR)))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        verify(keycloak).excluir("kc-ana");
+    }
+
+    @Test
+    void levaAlteracaoESenhaParaOKeycloak() {
+        Usuario ana = new Usuario("Ana", "ana@estoque.local", "x", Perfil.OPERADOR);
+        ana.vincularKeycloak("kc-ana");
+        when(repository.findById(2L)).thenReturn(Optional.of(ana));
+
+        service.atualizar(2L, new UsuarioAtualizacaoRequest("Ana Souza", "ana.souza@estoque.local",
+                Perfil.OPERADOR, false), 1L);
+        verify(keycloak).atualizar("kc-ana", "Ana Souza", "ana.souza@estoque.local", false);
+
+        service.redefinirSenha(2L, "provisoria-1");
+        verify(keycloak).redefinirSenha("kc-ana", "provisoria-1");
     }
 
     @Test

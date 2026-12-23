@@ -33,32 +33,44 @@ Testes: `mvn test`
 | `JWT_SECRET`   | chave de desenvolvimento (**troque em produção**, mín. 32 caracteres) |
 | `JWT_EXPIRACAO_MINUTOS` | `480` (8 horas)                   |
 | `ADMIN_EMAIL`  | `admin@estoque.local`                      |
+| `KEYCLOAK_URL` | `http://localhost:8091`                    |
+| `KEYCLOAK_REALM` | `estoque-realm`                          |
+| `KEYCLOAK_CLIENT_SECRET` | lida de `keycloak.properties`    |
 | `ADMIN_SENHA`  | `admin123`                                 |
 
 ## Autenticação e autorização
 
-A API usa **Spring Security** com **JWT** (stateless, sem sessão). Só ficam abertos o login,
-o Swagger e o health check. Todo o resto exige o cabeçalho:
+O login é feito no **Keycloak**, com **OAuth2** (Authorization Code com PKCE). A API não recebe senhas:
+ela só confere o token enviado em cada chamada (assinatura, validade, emissor e destinatário `estoque-api`).
 
 ```
 Authorization: Bearer <token>
 ```
 
-**Primeiro acesso:** na primeira vez que a API sobe sem nenhum usuário, ela cria um ADMIN com
-`ADMIN_EMAIL` / `ADMIN_SENHA` (padrão `admin@estoque.local` / `admin123`). Entre com ele,
-troque a senha em `PATCH /api/auth/senha` e cadastre os demais usuários.
+- **Keycloak:** guarda a senha, faz o login e bloqueia por alguns minutos depois de 5 senhas erradas.
+- **Sistema:** guarda nome, e-mail, perfil e situação. O cadastro continua em `/api/usuarios` e é repetido
+  no Keycloak; `usuario.keycloak_id` liga os dois. Uma conta do realm sem cadastro aqui não entra.
+- **Token:** vale 5 minutos e é renovado pelo frontend. A sessão termina após 8 horas sem uso ou 12 no total.
 
-```http
-POST /api/auth/login
-{ "email": "admin@estoque.local", "senha": "admin123" }
+### Configurar o Keycloak
+
+Com o Keycloak no ar (contêiner `keycloak-estoque`, porta 8091) e o Node instalado:
+
+```bash
+node keycloak/configurar.js
 ```
 
-```json
-{ "token": "eyJ...", "tipo": "Bearer", "expiraEm": "2026-12-16T04:00:00Z",
-  "usuario": { "id": 1, "nome": "Administrador", "email": "admin@estoque.local", "perfil": "ADMIN", "ativo": true } }
-```
+O script cria ou corrige o realm e os clientes, e pode ser repetido. A chave que o backend usa para cadastrar
+usuários fica em `keycloak.properties`, fora do Git; em produção, use `KEYCLOAK_CLIENT_SECRET`.
+Para ligar o "Esqueci minha senha", execute-o com `MAIL_HOST`, `MAIL_USERNAME` e `MAIL_PASSWORD`.
 
-No Swagger, faça o login, clique em **Authorize** e cole o token.
+Ao subir, a API leva para o Keycloak os usuários que ainda não estão lá. O administrador entra com `ADMIN_EMAIL` e
+`ADMIN_SENHA` e cria outra senha no primeiro acesso; os demais dependem de um ADMIN definir uma senha provisória.
+
+### Login antigo (transição)
+
+`POST /api/auth/login` (e-mail e senha, token próprio de 8 horas) ainda funciona e é usado pelas coleções Bruno e
+Postman. Será removido depois que o login pelo Keycloak estiver validado.
 
 ### Perfis
 
@@ -73,7 +85,7 @@ No Swagger, faça o login, clique em **Authorize** e cole o token.
 As regras ficam nos próprios controllers, com `@PreAuthorize`. O perfil é lido do banco a cada
 requisição, então inativar um usuário ou trocar o perfil dele vale na hora, sem esperar o token expirar.
 
-As senhas são gravadas com BCrypt. Ninguém consegue inativar a si mesmo ou tirar o próprio perfil de
+Ninguém consegue inativar a si mesmo ou tirar o próprio perfil de
 ADMIN, e o sistema sempre mantém pelo menos um ADMIN ativo.
 
 ## Modelo
@@ -93,7 +105,7 @@ A linha do produto é travada (`SELECT ... FOR UPDATE`) durante a movimentação
 
 | Método | Rota                                 | Descrição                                              |
 |--------|--------------------------------------|--------------------------------------------------------|
-| POST   | `/api/auth/login`                    | Login (público): devolve o token                       |
+| POST   | `/api/auth/login`                    | Login antigo (público), em transição                   |
 | GET    | `/api/auth/me`                       | Dados do usuário logado                                |
 | PATCH  | `/api/auth/senha`                    | Troca a própria senha (`senhaAtual`, `novaSenha`)      |
 | GET    | `/api/usuarios`                      | Lista usuários (ADMIN)                                 |
@@ -144,7 +156,7 @@ Veja `api.http` para exemplos prontos.
 ```
 src/main/java/br/com/estoque
 ├── config/        CORS e OpenAPI
-├── security/      Spring Security, JWT e criação do ADMIN inicial
+├── security/      Spring Security, tokens e usuários do Keycloak
 ├── controller/    Endpoints REST
 ├── domain/        Entidades JPA e enums
 ├── dto/           Records de request/response
