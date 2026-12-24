@@ -83,6 +83,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "app.cors.allowed-origins=http://localhost:4200",
         "app.keycloak.realm=teste",
+        "app.keycloak.url-publica=https://192.168.0.10:8443",
         "app.keycloak.audiencia=estoque-api"
 })
 class SegurancaWebMvcTest {
@@ -249,6 +250,12 @@ class SegurancaWebMvcTest {
         String emissor = KEYCLOAK.url() + "/realms/teste";
         consultarCom(KEYCLOAK.token("kc-1", "account", emissor, Instant.now().plusSeconds(300)))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginFeitoPeloEnderecoDaRedeEntra() throws Exception {
+        consultarCom(KEYCLOAK.token("kc-1", "estoque-api", "https://192.168.0.10:8443/realms/teste",
+                Instant.now().plusSeconds(300))).andExpect(status().isOk());
     }
 
     @Test

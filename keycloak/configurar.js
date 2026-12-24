@@ -24,6 +24,8 @@ const FRONTEND = (env.FRONTEND_URL || 'http://localhost:4200').replace(/\/$/, ''
 const API = (env.API_URL || 'http://localhost:8080').replace(/\/$/, '');
 const ARQUIVO_CHAVE = env.KEYCLOAK_ARQUIVO_CHAVE || path.join(__dirname, '..', 'keycloak.properties');
 
+// Gerado por rede/instalar.ps1: endereço usado pelos outros aparelhos
+const ARQUIVO_REDE = env.KEYCLOAK_ARQUIVO_REDE || path.join(__dirname, '..', 'rede.properties');
 const ARQUIVO_EMAIL = env.KEYCLOAK_ARQUIVO_EMAIL || path.join(__dirname, '..', 'email.properties');
 
 const CLIENTE_FRONTEND = 'estoque-app';
@@ -192,15 +194,22 @@ const clientePublico = (dados) => ({
   attributes: { 'pkce.code.challenge.method': 'S256', ...dados.attributes },
 });
 
+/** Endereços da tela: o deste computador e, se houver, o da rede. */
+function enderecosDaTela() {
+  const rede = fs.existsSync(ARQUIVO_REDE) && /^app\.url-frontend=(\S+)/m.exec(fs.readFileSync(ARQUIVO_REDE, 'utf8'));
+  return [...new Set([FRONTEND, ...(rede ? [rede[1]] : [])])];
+}
+
 async function configurarClientes(escopoId) {
+  const telas = enderecosDaTela();
   const frontend = await salvarCliente(CLIENTE_FRONTEND, clientePublico({
     name: 'StockOnYou',
     rootUrl: FRONTEND,
     baseUrl: FRONTEND,
     adminUrl: '',
-    redirectUris: [`${FRONTEND}/*`],
-    webOrigins: [FRONTEND],
-    attributes: { 'post.logout.redirect.uris': `${FRONTEND}/*` },
+    redirectUris: telas.map((t) => `${t}/*`),
+    webOrigins: telas,
+    attributes: { 'post.logout.redirect.uris': telas.map((t) => `${t}/*`).join('##') },
   }));
   const testes = await salvarCliente(CLIENTE_TESTES, clientePublico({
     name: 'StockOnYou (Swagger, Bruno e Postman)',

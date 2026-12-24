@@ -1,16 +1,27 @@
 package br.com.estoque.security;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.StringUtils;
+
+import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Onde está o Keycloak e como o backend se identifica nele (ver keycloak/configurar.js).
  *
- * @param audiencia destinatário (aud) exigido nos tokens
+ * @param url        endereço usado por esta API e pelos navegadores deste computador
+ * @param urlPublica endereço usado pelos outros aparelhos da rede (ver rede/); vazio se não houver
+ * @param audiencia  destinatário (aud) exigido nos tokens
  */
 @ConfigurationProperties("app.keycloak")
-public record KeycloakProperties(String url, String realm, String audiencia, String clientId, String clientSecret) {
+public record KeycloakProperties(String url, String urlPublica, String realm, String audiencia, String clientId, String clientSecret) {
 
-    /** Emissor (iss) dos tokens do realm. */
+    /** Emissores (iss) aceitos: o Keycloak usa no token o endereço em que a pessoa entrou. */
+    public List<String> emissores() {
+        return Stream.of(url, urlPublica).filter(StringUtils::hasText).map(u -> u + "/realms/" + realm).toList();
+    }
+
+    /** Endereço do realm para as chamadas desta API. */
     public String emissor() {
         return url + "/realms/" + realm;
     }
