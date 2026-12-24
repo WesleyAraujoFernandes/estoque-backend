@@ -38,6 +38,21 @@ Testes: `mvn test`
 | `KEYCLOAK_CLIENT_SECRET` | lida de `keycloak.properties`    |
 | `ADMIN_SENHA`  | `admin123`                                 |
 
+## Iniciar com o Windows
+
+`servico/instalar.ps1` compila a API, copia para `C:\StockOnYou\api` e cria a tarefa **StockOnYou - API**, que a liga sem
+janela quando o usuário entra no Windows e a religa se ela cair. Execute de novo a cada atualização do backend.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File servico\instalar.ps1     # instala ou atualiza
+Stop-ScheduledTask -TaskName 'StockOnYou - API'                  # desliga (por exemplo, para rodar pelo Maven)
+Start-ScheduledTask -TaskName 'StockOnYou - API'                 # liga
+```
+
+- O Docker Desktop precisa iniciar com o Windows. A API espera o banco ficar pronto.
+- `rede.properties`, `email.properties` e `keycloak.properties` continuam nesta pasta; depois de alterá-los, desligue e ligue.
+- Registros em `C:\StockOnYou\api`: `api.log` (sistema) e `servico.log` (quando ligou ou caiu).
+
 ## Backup
 
 `backup/instalar.ps1` cria uma tarefa no Windows que copia uma vez por dia (18h) os bancos `estoque` e `keycloak_db`
