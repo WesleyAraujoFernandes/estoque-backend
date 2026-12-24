@@ -73,6 +73,10 @@ public class Comanda {
     @JoinColumn(name = "aberta_por_id", updatable = false)
     private Usuario abertaPor;
 
+    /** Abertura, pedido ou visita do garçom, o que for mais recente. */
+    @Column(name = "ultimo_atendimento_em", nullable = false)
+    private OffsetDateTime ultimoAtendimentoEm;
+
     @Column(name = "encerrada_em")
     private OffsetDateTime encerradaEm;
 
@@ -130,6 +134,7 @@ public class Comanda {
         this.garcom = garcom;
         this.abertaPor = abertaPor;
         this.abertaEm = OffsetDateTime.now();
+        this.ultimoAtendimentoEm = abertaEm;
     }
 
     /**
@@ -162,6 +167,12 @@ public class Comanda {
         this.garcom = garcom;
     }
 
+    /** O garçom foi à mesa, mesmo sem pedido novo: o tempo sem atendimento volta a zero. */
+    public void registrarAtendimento() {
+        exigirAberta();
+        this.ultimoAtendimentoEm = OffsetDateTime.now();
+    }
+
     /**
      * Lança um produto. Cada produto ocupa uma só linha: se ele já está na comanda, a quantidade
      * é somada na linha existente (com o preço do primeiro lançamento) e a observação, se houver,
@@ -178,10 +189,12 @@ public class Comanda {
         Optional<ComandaItem> existente = itens.stream().filter(i -> i.ehDoProduto(produto)).findFirst();
         if (existente.isPresent()) {
             existente.get().somarLancamento(quantidade, observacao, usuario);
+            registrarAtendimento();
             return existente.get();
         }
         ComandaItem item = new ComandaItem(this, produto, quantidade, produto.getPrecoVenda(), observacao, usuario);
         itens.add(item);
+        registrarAtendimento();
         return item;
     }
 
@@ -192,7 +205,7 @@ public class Comanda {
 
     /**
      * Botões + e − da linha: soma `delta` à quantidade. Se chegar a zero, o item é cancelado
-     * (fica no histórico como cancelado).
+     * (fica no histórico como cancelado). Só o aumento conta como atendimento: diminuir é correção.
      */
     public void alterarQuantidadeItem(Long itemId, int delta, Usuario usuario) {
         exigirAberta();
@@ -211,6 +224,9 @@ public class Comanda {
             item.cancelar(usuario);
         } else {
             item.alterarQuantidade(nova, usuario);
+        }
+        if (delta > 0) {
+            registrarAtendimento();
         }
     }
 
@@ -416,6 +432,7 @@ public class Comanda {
     public Integer getPessoas() { return pessoas; }
     public String getMotivoCancelamento() { return motivoCancelamento; }
     public OffsetDateTime getAbertaEm() { return abertaEm; }
+    public OffsetDateTime getUltimoAtendimentoEm() { return ultimoAtendimentoEm; }
     public Usuario getAbertaPor() { return abertaPor; }
     public OffsetDateTime getEncerradaEm() { return encerradaEm; }
     public Usuario getEncerradaPor() { return encerradaPor; }

@@ -99,6 +99,13 @@ public class ComandaController {
         return service.atualizar(id, req);
     }
 
+    @PostMapping("/{id}/atendimento")
+    @PreAuthorize("hasAuthority('COMANDAS_ALTERAR')")
+    @Operation(summary = "Registra que a mesa foi atendida, mesmo sem pedido: zera o tempo sem atendimento")
+    public ComandaResponse registrarAtendimento(@PathVariable Long id) {
+        return service.registrarAtendimento(id);
+    }
+
     @PostMapping("/{id}/itens")
     @PreAuthorize("hasAuthority('COMANDAS_ALTERAR')")
     @Operation(summary = "Lança um item (preço de venda atual do produto)")
