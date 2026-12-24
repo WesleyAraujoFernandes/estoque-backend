@@ -54,7 +54,8 @@ services:
       # Só vale na criação de um volume novo
       POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?}
     ports:
-      - "127.0.0.1:${PORTA_BANCO:-5432}:5432"
+      # 5432 costuma estar ocupada por um PostgreSQL instalado no Windows
+      - "127.0.0.1:${PORTA_BANCO:-5434}:5432"
     volumes:
       - keycloak-dados:/var/lib/postgresql/data
     healthcheck:
