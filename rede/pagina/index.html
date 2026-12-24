@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StockOnYou: preparar este aparelho</title>
+<style>
+body{font:17px/1.55 system-ui,sans-serif;color:#0f172a;background:#f8fafc;margin:0;padding:24px 18px 48px}
+main{max-width:34rem;margin:auto}h1{font-size:1.5rem;line-height:1.25}h2{font-size:1.1rem;margin:28px 0 6px}
+a.botao{display:block;text-align:center;background:#047857;color:#fff;text-decoration:none;font-weight:600;padding:14px;border-radius:8px;margin:12px 0}
+ol{padding-left:1.3rem}li{margin:6px 0}.nota{color:#475569;font-size:.95rem}
+</style>
+</head>
+<body><main>
+<h1>Preparar este aparelho para o StockOnYou</h1>
+<p>Faça isto uma vez em cada celular ou tablet.</p>
+<h2>1. Baixe o certificado</h2>
+<a class="botao" href="/stockonyou.crt">Baixar certificado</a>
+<h2>2. Instale no Android</h2>
+<ol>
+<li>Abra as <strong>Configurações</strong> do aparelho e procure por <strong>certificado CA</strong>.</li>
+<li>Toque em <strong>Certificado CA</strong> e depois em <strong>Instalar mesmo assim</strong>.</li>
+<li>Escolha o arquivo <strong>stockonyou.crt</strong>, em Downloads.</li>
+</ol>
+<p class="nota">O Android pede um bloqueio de tela (PIN, senha ou padrão) e pode avisar que a rede pode ser monitorada. O aviso aparece para qualquer certificado instalado pelo usuário.</p>
+<h2>3. Abra o sistema</h2>
+<a class="botao" href="https://{{env "ENDERECO"}}/">Abrir o StockOnYou</a>
+<p class="nota">Se aparecer "Sua conexão não é particular", o certificado ainda não foi instalado: refaça o passo 2.</p>
+</main></body>
+</html>

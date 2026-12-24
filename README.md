@@ -33,6 +33,8 @@ Testes: `mvn test`
 | `ADMIN_EMAIL`  | `admin@estoque.local`                      |
 | `KEYCLOAK_URL` | `http://localhost:8091`                    |
 | `KEYCLOAK_REALM` | `estoque-realm`                          |
+| `KEYCLOAK_URL_PUBLICA` | vazio; login pelos aparelhos da rede |
+| `API_ENDERECO` | `127.0.0.1` (só este computador)         |
 | `KEYCLOAK_CLIENT_SECRET` | lida de `keycloak.properties`    |
 | `ADMIN_SENHA`  | `admin123`                                 |
 
@@ -52,6 +54,31 @@ C:\StockOnYou\backup\restaurar.ps1 -Arquivo <cópia.dump> -Banco estoque_restaur
 A restauração sempre cria um banco novo. Para usá-lo, inicie a API com
 `ESTOQUE_DB_URL=jdbc:postgresql://localhost:5433/estoque_restaurado`.
 As cópias ficam no mesmo disco dos bancos: guarde também uma cópia fora do computador.
+
+## Celulares e tablets da rede
+
+A pasta `rede/` põe o sistema em HTTPS para os aparelhos do mesmo Wi-Fi. O HTTPS é obrigatório: sem ele, o navegador
+não faz o login fora de `localhost`.
+
+| Endereço                  | O que atende                                                              |
+|---------------------------|---------------------------------------------------------------------------|
+| `http://ENDERECO`         | Instruções e certificado, para preparar cada aparelho                     |
+| `https://ENDERECO`        | A tela e a API (`/api`)                                                   |
+| `https://ENDERECO:8443`   | O login. A administração do Keycloak só abre em `http://localhost:8091`   |
+
+Só essas portas ficam abertas na rede. A API, o Keycloak e os bancos atendem apenas este computador.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File rede\instalar.ps1 -Endereco 192.168.1.132   # instala ou troca o endereço
+docker compose --project-directory C:\StockOnYou\rede up -d                          # liga
+powershell -ExecutionPolicy Bypass -File rede\publicar-tela.ps1                      # a cada atualização do frontend
+```
+
+- **Endereço:** reserve-o no roteador para este computador. Se ele mudar, execute `instalar.ps1` de novo.
+- **`rede.properties`:** gerado pelo script, fora do Git. Traz os endereços e a senha do banco, e a API o lê ao iniciar.
+- **Certificado:** é próprio e fica no volume `stockonyou-rede_certificados`. Se o volume for apagado, todos os
+  aparelhos precisam instalar o novo.
+- **Endereço novo no Keycloak:** `node keycloak/configurar.js` inclui o de `rede.properties` no cliente `estoque-app`.
 
 ## Autenticação e autorização
 

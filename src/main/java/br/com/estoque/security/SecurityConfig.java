@@ -79,7 +79,9 @@ public class SecurityConfig {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSetUri(keycloak.urlChaves()).build();
         // O token precisa ter sido emitido para esta API, e não para outro sistema do mesmo realm
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(keycloak.emissor()),
+                JwtValidators.createDefault(),
+                new JwtClaimValidator<Object>(JwtClaimNames.ISS,
+                        iss -> iss != null && keycloak.emissores().contains(iss.toString())),
                 new JwtClaimValidator<List<String>>(JwtClaimNames.AUD,
                         aud -> aud != null && aud.contains(keycloak.audiencia()))));
         return decoder;

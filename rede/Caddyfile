@@ -1,0 +1,65 @@
+{
+	admin off
+	auto_https disable_redirects
+	# O navegador não informa o nome do site quando o endereço é um IP
+	default_sni {$ENDERECO}
+	servers {
+		protocols h1 h2
+	}
+	pki {
+		ca local {
+			name "StockOnYou"
+			root_cn "StockOnYou - rede local"
+			intermediate_cn "StockOnYou - rede local (intermediário)"
+		}
+	}
+}
+
+# Primeira visita de um aparelho: instruções e certificado. Só o certificado público; a chave não sai daqui.
+http://{$ENDERECO} {
+	handle /stockonyou.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=stockonyou.crt"
+		file_server
+	}
+	handle {
+		root * /srv/pagina
+		rewrite * /index.html
+		templates
+		file_server
+	}
+}
+
+# O sistema: tela e API no mesmo endereço
+https://{$ENDERECO} {
+	tls internal
+	encode gzip
+	header X-Content-Type-Options nosniff
+	header X-Frame-Options DENY
+	handle /api/* {
+		reverse_proxy {$API}
+	}
+	handle {
+		root * /srv/site
+		try_files {path} /index.html
+		# Os arquivos com código no nome nunca mudam; a página inicial é sempre conferida
+		@fixos path_regexp -[A-Z0-9]{8}\.(js|css)$
+		header Cache-Control no-cache
+		header @fixos Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+}
+
+# Login. A administração do Keycloak só abre neste computador, em http://localhost:8091
+https://{$ENDERECO}:8443 {
+	tls internal
+	@login path /realms/estoque-realm/* /realms/estoque-realm /resources/*
+	handle @login {
+		reverse_proxy keycloak:8080
+	}
+	handle {
+		respond 404
+	}
+}
