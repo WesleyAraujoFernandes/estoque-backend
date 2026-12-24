@@ -25,9 +25,9 @@ Testes: `mvn test`
 
 | Variável       | Padrão                                     |
 |----------------|--------------------------------------------|
-| `DB_URL`       | `jdbc:postgresql://localhost:5432/estoque` |
-| `DB_USER`      | `estoque`                                  |
-| `DB_PASSWORD`  | `estoque`                                  |
+| `ESTOQUE_DB_URL` | `jdbc:postgresql://localhost:5433/estoque` |
+| `ESTOQUE_DB_USER` | `estoque`                                  |
+| `ESTOQUE_DB_PASSWORD` | `estoque`                                  |
 | `CORS_ORIGINS` | `http://localhost:4200` (vírgula separa)   |
 | `PORT`         | `8080`                                     |
 | `ADMIN_EMAIL`  | `admin@estoque.local`                      |
@@ -35,6 +35,23 @@ Testes: `mvn test`
 | `KEYCLOAK_REALM` | `estoque-realm`                          |
 | `KEYCLOAK_CLIENT_SECRET` | lida de `keycloak.properties`    |
 | `ADMIN_SENHA`  | `admin123`                                 |
+
+## Backup
+
+`backup/instalar.ps1` cria uma tarefa no Windows que copia uma vez por dia (18h) os bancos `estoque` e `keycloak_db`
+para `C:\StockOnYou\backups` e guarda 30 dias. Com o computador desligado às 18h, a cópia sai quando ele for ligado.
+O resultado fica em `backup.log`, e um aviso aparece na tela depois de 2 dias sem cópia.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File backup\instalar.ps1               # instala ou atualiza
+C:\StockOnYou\backup\backup.ps1 -Agora                                    # copia agora
+C:\StockOnYou\backup\restaurar.ps1 -Testar                                # prova que as últimas cópias restauram
+C:\StockOnYou\backup\restaurar.ps1 -Arquivo <cópia.dump> -Banco estoque_restaurado
+```
+
+A restauração sempre cria um banco novo. Para usá-lo, inicie a API com
+`ESTOQUE_DB_URL=jdbc:postgresql://localhost:5433/estoque_restaurado`.
+As cópias ficam no mesmo disco dos bancos: guarde também uma cópia fora do computador.
 
 ## Autenticação e autorização
 
