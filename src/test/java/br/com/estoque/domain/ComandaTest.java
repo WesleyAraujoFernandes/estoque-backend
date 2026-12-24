@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,6 +36,41 @@ class ComandaTest {
 
         assertThat(comanda.calcularSubtotal()).isEqualByComparingTo("13.00");
         assertThat(comanda.quantidadesPorProduto()).containsExactly(java.util.Map.entry(1L, 2));
+    }
+
+    @Test
+    void pedidoEVisitaZeramOTempoSemAtendimento() {
+        assertThat(comanda.getUltimoAtendimentoEm()).isEqualTo(comanda.getAbertaEm());
+
+        assertThat(atendeu(() -> comanda.registrarAtendimento())).isTrue();
+        assertThat(atendeu(() -> comanda.lancarItem(pao, 5, null, null))).isTrue();
+        assertThat(atendeu(() -> comanda.lancarItem(pao, 1, null, null))).isTrue();
+        ReflectionTestUtils.setField(comanda.getItens().get(0), "id", 9L);
+        assertThat(atendeu(() -> comanda.alterarQuantidadeItem(9L, 1, null))).isTrue();
+    }
+
+    @Test
+    void correcoesNaoContamComoAtendimento() {
+        ReflectionTestUtils.setField(comanda.lancarItem(pao, 5, null, null), "id", 9L);
+
+        assertThat(atendeu(() -> comanda.alterarQuantidadeItem(9L, -1, null))).isFalse();
+        assertThat(atendeu(() -> comanda.atualizarIdentificacao(27, "6", null, null, null))).isFalse();
+        assertThat(atendeu(() -> comanda.cancelarItem(9L, null))).isFalse();
+    }
+
+    @Test
+    void comandaEncerradaNaoRecebeAtendimento() {
+        comanda.cancelar("desistiu", null);
+
+        assertThatThrownBy(() -> comanda.registrarAtendimento()).isInstanceOf(RegraNegocioException.class);
+    }
+
+    /** Faz de conta que a mesa está há uma hora sem atendimento e diz se a ação zerou o tempo. */
+    private boolean atendeu(Runnable acao) {
+        OffsetDateTime antes = OffsetDateTime.now().minusHours(1);
+        ReflectionTestUtils.setField(comanda, "ultimoAtendimentoEm", antes);
+        acao.run();
+        return comanda.getUltimoAtendimentoEm().isAfter(antes);
     }
 
     @Test

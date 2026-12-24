@@ -128,6 +128,15 @@ public class ComandaService {
         return ComandaResponse.from(c);
     }
 
+    /** Visita à mesa sem pedido novo. */
+    @Transactional
+    public ComandaResponse registrarAtendimento(Long id) {
+        Comanda c = obter(id);
+        c.registrarAtendimento();
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
     @Transactional
     public ComandaResponse lancarItem(Long id, LancarItemRequest req, Long usuarioId) {
         Comanda c = obter(id);

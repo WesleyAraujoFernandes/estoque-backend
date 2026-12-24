@@ -1,0 +1,21 @@
+meta {
+  name: Registrar atendimento
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/atendimento
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  O garçom foi à mesa e não houve pedido: zera o tempo sem atendimento (`ultimoAtendimentoEm`).
+
+  Só em comanda aberta: rode antes de **Fechar** ou **Cancelar comanda**.
+}

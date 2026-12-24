@@ -181,6 +181,8 @@ public final class ComandaDtos {
             String motivoCancelamento,
             OffsetDateTime abertaEm,
             String abertaPor,
+            /** Abertura, pedido ou visita registrada, o que for mais recente. */
+            OffsetDateTime ultimoAtendimentoEm,
             /** Aberta cancelada: igual ao cancelamento. Fechada: momento do fechamento. */
             OffsetDateTime encerradaEm,
             String encerradaPor,
@@ -196,7 +198,7 @@ public final class ComandaDtos {
                     c.getGarcom() == null ? null : new Ref(c.getGarcom().getId(), c.getGarcom().getNome()),
                     c.getStatus(), c.isAberta() ? c.calcularSubtotal() : c.getSubtotal(), c.getTaxaServico(),
                     c.getDesconto(), c.getTotal(), c.getTroco(), c.getPessoas(), c.getMotivoCancelamento(),
-                    c.getAbertaEm(), nome(c.getAbertaPor()), c.getEncerradaEm(), nome(c.getEncerradaPor()),
+                    c.getAbertaEm(), nome(c.getAbertaPor()), c.getUltimoAtendimentoEm(), c.getEncerradaEm(), nome(c.getEncerradaPor()),
                     c.getCanceladaEm(), nome(c.getCanceladaPor()), c.isEstornada(),
                     c.getItens().stream().map(ComandaItemResponse::from).toList(),
                     c.getPagamentos().stream().map(p -> new PagamentoResponse(p.getForma(), p.getValor())).toList());
@@ -218,6 +220,8 @@ public final class ComandaDtos {
             BigDecimal subtotal,
             BigDecimal total,
             OffsetDateTime abertaEm,
+            /** Abertura, pedido ou visita registrada, o que for mais recente. */
+            OffsetDateTime ultimoAtendimentoEm,
             OffsetDateTime encerradaEm,
             /** Foi fechada e depois cancelada (itens devolvidos ao estoque). */
             boolean estornada
@@ -226,13 +230,13 @@ public final class ComandaDtos {
         public static ComandaResumo deAberta(Comanda c) {
             int qtd = c.itensAtivos().stream().mapToInt(ComandaItem::getQuantidade).sum();
             return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), nome(c.getGarcom()),
-                    c.getStatus(), qtd, c.calcularSubtotal(), null, c.getAbertaEm(), null, false);
+                    c.getStatus(), qtd, c.calcularSubtotal(), null, c.getAbertaEm(), c.getUltimoAtendimentoEm(), null, false);
         }
 
         /** Para comandas encerradas: usa os valores gravados, sem carregar itens. */
         public static ComandaResumo deEncerrada(Comanda c) {
             return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), nome(c.getGarcom()),
-                    c.getStatus(), null, c.getSubtotal(), c.getTotal(), c.getAbertaEm(), c.getEncerradaEm(), c.isEstornada());
+                    c.getStatus(), null, c.getSubtotal(), c.getTotal(), c.getAbertaEm(), c.getUltimoAtendimentoEm(), c.getEncerradaEm(), c.isEstornada());
         }
     }
 
