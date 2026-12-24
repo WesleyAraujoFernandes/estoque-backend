@@ -78,6 +78,8 @@ powershell -ExecutionPolicy Bypass -File rede\publicar-tela.ps1                 
 - **`rede.properties`:** gerado pelo script, fora do Git. Traz os endereços e a senha do banco, e a API o lê ao iniciar.
 - **Certificado:** é próprio e fica no volume `stockonyou-rede_certificados`. Se o volume for apagado, todos os
   aparelhos precisam instalar o novo.
+- **Aplicativo:** com o certificado instalado, o Chrome do aparelho instala o sistema com ícone na tela inicial. Se o
+  endereço mudar, instale de novo: o ícone antigo aponta para o endereço antigo.
 - **Endereço novo no Keycloak:** `node keycloak/configurar.js` inclui o de `rede.properties` no cliente `estoque-app`.
 
 ## Autenticação e autorização
