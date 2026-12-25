@@ -62,4 +62,17 @@ public class UsuarioController {
     public void redefinirSenha(@PathVariable Long id, @Valid @RequestBody RedefinirSenhaRequest req) {
         service.redefinirSenha(id, req.novaSenha());
     }
+
+    @GetMapping("/verificacao")
+    @Operation(summary = "Ids dos usuários com a verificação em duas etapas ativada")
+    public List<Long> comVerificacao() {
+        return service.comVerificacao();
+    }
+
+    @DeleteMapping("/{id}/verificacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Remove a verificação em duas etapas de quem perdeu ou trocou o celular")
+    public void removerVerificacao(@PathVariable Long id, Authentication authentication) {
+        service.removerVerificacao(id, UsuarioLogado.id(authentication));
+    }
 }

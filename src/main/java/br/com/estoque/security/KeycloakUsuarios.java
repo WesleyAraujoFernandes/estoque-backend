@@ -20,7 +20,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Usuários do Keycloak, administrados pelo sistema com a conta de serviço do cliente
@@ -34,6 +36,9 @@ public class KeycloakUsuarios {
     };
     private static final ParameterizedTypeReference<List<Map<String, Object>>> LISTA = new ParameterizedTypeReference<>() {
     };
+
+    /** Código do aplicativo autenticador (verificação em duas etapas). */
+    private static final String TIPO_CODIGO = "otp";
 
     private final KeycloakProperties config;
     private final RestClient http;
@@ -93,6 +98,30 @@ public class KeycloakUsuarios {
         encerrarSessoes(id);
         executar(() -> http.delete().uri(config.urlAdmin() + "/attack-detection/brute-force/users/" + id)
                 .header(HttpHeaders.AUTHORIZATION, bearer()).retrieve().toBodilessEntity());
+    }
+
+    /** @return identificadores, no Keycloak, dos aplicativos autenticadores do usuário; vazio se não ativou */
+    public List<String> autenticadores(String id) {
+        return executar(() -> http.get().uri(config.urlUsuarios() + "/" + id + "/credentials")
+                .header(HttpHeaders.AUTHORIZATION, bearer()).retrieve().body(LISTA))
+                .stream().filter(c -> TIPO_CODIGO.equals(c.get("type"))).map(c -> (String) c.get("id")).toList();
+    }
+
+    /** @return ids, no Keycloak, dos usuários com a verificação em duas etapas ativada */
+    public Set<String> comVerificacao() {
+        return executar(() -> http.get().uri(config.urlUsuarios() + "?briefRepresentation=false&max=1000")
+                .header(HttpHeaders.AUTHORIZATION, bearer()).retrieve().body(LISTA))
+                .stream().filter(u -> Boolean.TRUE.equals(u.get("totp"))).map(u -> (String) u.get("id"))
+                .collect(Collectors.toSet());
+    }
+
+    /** Celular perdido ou trocado: volta ao login só com senha e encerra as sessões abertas nele. */
+    public void removerVerificacao(String id) {
+        for (String autenticador : autenticadores(id)) {
+            executar(() -> http.delete().uri(config.urlUsuarios() + "/" + id + "/credentials/" + autenticador)
+                    .header(HttpHeaders.AUTHORIZATION, bearer()).retrieve().toBodilessEntity());
+        }
+        encerrarSessoes(id);
     }
 
     public void excluir(String id) {

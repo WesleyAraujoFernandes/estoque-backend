@@ -1,6 +1,7 @@
 package br.com.estoque.controller;
 
 import br.com.estoque.dto.UsuarioDtos.UsuarioLogadoResponse;
+import br.com.estoque.dto.UsuarioDtos.VerificacaoResponse;
 import br.com.estoque.security.UsuarioLogado;
 import br.com.estoque.service.UsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -26,5 +27,11 @@ public class AuthController {
     @Operation(summary = "Dados e permissões do usuário logado")
     public UsuarioLogadoResponse me(Authentication authentication) {
         return usuarioService.logado(UsuarioLogado.id(authentication));
+    }
+
+    @GetMapping("/verificacao")
+    @Operation(summary = "Se o usuário logado usa a verificação em duas etapas")
+    public VerificacaoResponse verificacao(Authentication authentication) {
+        return usuarioService.verificacao(UsuarioLogado.id(authentication));
     }
 }

@@ -20,6 +20,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,6 +28,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -116,5 +118,33 @@ class UsuarioServiceTest {
     void naoRedefineSenhaDeQuemAindaNaoTemVinculo() {
         when(repository.findById(1L)).thenReturn(Optional.of(admin));
         assertThatThrownBy(() -> service.redefinirSenha(1L, "provisoria-1")).isInstanceOf(RegraNegocioException.class);
+    }
+
+    @Test
+    void informaQuemUsaVerificacaoEmDuasEtapas() {
+        admin.vincularKeycloak("kc-1");
+        Usuario semVinculo = new Usuario("Novo", "novo@estoque.local", PerfisTeste.OPERADOR);
+        when(repository.findAll()).thenReturn(List.of(admin, semVinculo));
+        when(keycloak.comVerificacao()).thenReturn(Set.of("kc-1", "conta-de-fora"));
+        assertThat(service.comVerificacao()).containsExactly(1L);
+    }
+
+    @Test
+    void verificacaoAtivaTrazOAutenticador() {
+        admin.vincularKeycloak("kc-1");
+        when(repository.findById(1L)).thenReturn(Optional.of(admin));
+        when(keycloak.autenticadores("kc-1")).thenReturn(List.of("cred-1")).thenReturn(List.of());
+        assertThat(service.verificacao(1L).autenticadorId()).isEqualTo("cred-1");
+        assertThat(service.verificacao(1L).ativa()).isFalse();
+    }
+
+    @Test
+    void adminRemoveAVerificacaoDosOutrosMasNaoAPropria() {
+        admin.vincularKeycloak("kc-1");
+        when(repository.findById(1L)).thenReturn(Optional.of(admin));
+        assertThatThrownBy(() -> service.removerVerificacao(1L, 1L)).isInstanceOf(RegraNegocioException.class);
+        verify(keycloak, never()).removerVerificacao(any());
+        service.removerVerificacao(1L, 2L);
+        verify(keycloak).removerVerificacao("kc-1");
     }
 }

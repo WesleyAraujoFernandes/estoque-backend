@@ -306,6 +306,46 @@ body#keycloak-bg {
   margin-top: 1.25rem;
 }
 
+/* ---------- Verificação em duas etapas ---------- */
+/* Nome do aparelho: só é preciso com mais de um, e o sistema usa um por pessoa */
+.pf-v5-c-form__group:has(#userLabel):not(:has(.pf-v5-c-form__label-required)) {
+  display: none;
+}
+
+#kc-totp-secret-qr-code {
+  max-width: 100%;
+  margin: 0.5rem 0;
+}
+
+#kc-totp-secret-key {
+  color: var(--soy-titulo);
+  font-weight: 600;
+}
+
+/* Nesta página o Keycloak não dá ao Cancelar o estilo de botão secundário */
+.pf-v5-c-login__main #cancelTOTPBtn {
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--soy-borda);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--soy-texto);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pf-v5-c-login__main #cancelTOTPBtn:hover {
+  background: #f1f5f9;
+}
+
+#kc-delete-text {
+  margin-bottom: 1.25rem;
+}
+
+/* Dica flutuante do botão ao lado do e-mail: criava uma barra de rolagem lateral */
+.kc-tooltip-text {
+  display: none;
+}
+
 /* ---------- Avisos ---------- */
 .pf-v5-c-login__main .pf-v5-c-alert {
   margin-bottom: 1.25rem;

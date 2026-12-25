@@ -1,0 +1,15 @@
+meta {
+  name: Quem usa verificação em duas etapas
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/usuarios/verificacao
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

@@ -421,7 +421,8 @@ class SegurancaWebMvcTest {
     /** Rota nova sem permissão, ou com uma que não existe, não passa daqui. */
     @Test
     void todaRotaExigeUmaPermissaoQueExiste() {
-        Set<String> semPermissao = Set.of("AuthController.me", "AvisoEstoqueController.confirmarPorLink");
+        Set<String> semPermissao = Set.of("AuthController.me", "AuthController.verificacao",
+                "AvisoEstoqueController.confirmarPorLink");
         Set<String> existentes = Permissao.TODAS.stream().map(Permissao::codigo).collect(Collectors.toSet());
         existentes.add("ADMIN");
         var nossas = rotas.getHandlerMethods().values().stream()
