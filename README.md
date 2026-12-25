@@ -78,7 +78,21 @@ C:\StockOnYou\backup\restaurar.ps1 -Arquivo <cópia.dump> -Banco estoque_restaur
 
 A restauração sempre cria um banco novo. Para usá-lo, inicie a API com
 `ESTOQUE_DB_URL=jdbc:postgresql://localhost:5433/estoque_restaurado`.
-As cópias ficam no mesmo disco dos bancos: guarde também uma cópia fora do computador.
+
+### Cópia no pen drive
+
+As cópias ficam no mesmo disco dos bancos. Para tê-las também fora do computador, conecte um pen drive e execute:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File backup\pendrive-instalar.ps1 -Unidade E
+```
+
+- A senha é pedida uma vez e **não há como recuperá-la**: sem ela, as cópias do pen drive não abrem. Anote-a.
+- De hora em hora, com o pen drive conectado, ele recebe o que faltar, cifrado (AES-256). Depois de 7 dias sem ele, um
+  aviso aparece na tela. `C:\StockOnYou\backup\pendrive.ps1` copia na hora.
+- Prova de que as cópias abrem: `restaurar.ps1 -Testar -Pasta E:\StockOnYou-backups`.
+- Um segundo pen drive pode ser preparado do mesmo jeito, com a mesma senha.
+- São copiados só os bancos. Senhas e chaves dos arquivos `.properties` e `.env` não vão.
 
 ## Celulares e tablets da rede
 

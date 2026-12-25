@@ -12,7 +12,8 @@ New-Item -ItemType Directory -Force $scripts, $copias | Out-Null
 # As cópias têm dados de clientes e as contas do Keycloak: só este usuário, o sistema e os administradores leem
 & icacls $copias /inheritance:r /grant:r "$($env:USERDOMAIN)\$($env:USERNAME):(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /q
 if ($LASTEXITCODE -ne 0) { throw 'Não foi possível proteger a pasta das cópias' }
-Copy-Item "$PSScriptRoot\bancos.ps1", "$PSScriptRoot\backup.ps1", "$PSScriptRoot\restaurar.ps1" $scripts -Force
+Copy-Item "$PSScriptRoot\bancos.ps1", "$PSScriptRoot\backup.ps1", "$PSScriptRoot\restaurar.ps1", "$PSScriptRoot\cifra.ps1",
+    "$PSScriptRoot\pendrive.ps1" $scripts -Force
 
 # conhost --headless: roda sem abrir janela
 $acao = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\conhost.exe" -Argument (

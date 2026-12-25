@@ -80,4 +80,7 @@ foreach ($b in $Bancos) {
         }
     }
 }
+
+# O pen drive é uma cópia a mais: um problema nele não muda o resultado do backup
+try { & "$PSScriptRoot\pendrive.ps1" -Pasta $Pasta } catch { Write-Log "FALHA pen drive: $($_.Exception.Message)" }
 exit [int]$falhou
