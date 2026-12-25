@@ -22,6 +22,11 @@ public class Usuario {
     @JoinColumn(name = "perfil_id", nullable = false)
     private Perfil perfil;
 
+    /** Garçom que usa este login; nulo para os demais usuários. */
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "garcom_id")
+    private Garcom garcom;
+
     @Column(nullable = false)
     private boolean ativo = true;
 
@@ -70,6 +75,10 @@ public class Usuario {
         this.keycloakId = keycloakId;
     }
 
+    public void ligarGarcom(Garcom garcom) {
+        this.garcom = garcom;
+    }
+
     public void escolherModo(boolean escuro) {
         this.modoEscuro = escuro;
     }
@@ -82,6 +91,7 @@ public class Usuario {
     public String getNome() { return nome; }
     public String getEmail() { return email; }
     public Perfil getPerfil() { return perfil; }
+    public Garcom getGarcom() { return garcom; }
     public boolean isAtivo() { return ativo; }
     public boolean isModoEscuro() { return modoEscuro; }
     public String getKeycloakId() { return keycloakId; }

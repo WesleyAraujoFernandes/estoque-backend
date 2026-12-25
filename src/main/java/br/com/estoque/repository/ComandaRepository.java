@@ -24,6 +24,10 @@ public interface ComandaRepository extends JpaRepository<Comanda, Long>, JpaSpec
     @EntityGraph(attributePaths = {"itens", "garcom"})
     List<Comanda> findByStatusOrderByNumeroAsc(StatusComanda status);
 
+    /** Abertas à espera do fechamento, a que espera há mais tempo primeiro. */
+    @EntityGraph(attributePaths = {"fechamentoSolicitadoPor"})
+    List<Comanda> findByStatusAndFechamentoSolicitadoEmIsNotNullOrderByFechamentoSolicitadoEmAsc(StatusComanda status);
+
     @Override
     @EntityGraph(attributePaths = {"garcom"})
     Page<Comanda> findAll(Specification<Comanda> spec, Pageable pageable);

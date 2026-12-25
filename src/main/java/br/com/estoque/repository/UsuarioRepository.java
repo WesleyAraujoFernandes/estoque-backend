@@ -23,8 +23,11 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
+    /** O login que já usa este garçom. */
+    Optional<Usuario> findByGarcomId(Long garcomId);
+
     @Override
-    @EntityGraph(attributePaths = "perfil")
+    @EntityGraph(attributePaths = {"perfil", "garcom"})
     List<Usuario> findAll(Sort sort);
 
     long countByPerfilAdminTrueAndAtivoTrue();

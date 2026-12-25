@@ -103,25 +103,29 @@ public class ComandaService {
         return ComandaResponse.from(obter(id));
     }
 
+    /** @param escolheGarcom se false, a comanda sai no nome do garçom ligado ao usuário */
     @Transactional
-    public ComandaResponse abrir(ComandaRequest req, Long usuarioId) {
+    public ComandaResponse abrir(ComandaRequest req, Long usuarioId, boolean escolheGarcom) {
         if (comandaRepository.existsByNumeroAndStatus(req.numero(), StatusComanda.ABERTA)) {
             throw new ConflitoException("A comanda " + req.numero() + " já está aberta");
         }
         Comanda c = new Comanda(req.numero(), vazioParaNulo(req.mesa()), vazioParaNulo(req.cliente()),
-                vazioParaNulo(req.observacao()), garcomAtivo(req.garcomId()), usuario(usuarioId));
+                vazioParaNulo(req.observacao()),
+                garcomAtivo(escolheGarcom ? req.garcomId() : garcomDoUsuario(usuarioId)), usuario(usuarioId));
         return ComandaResponse.from(comandaRepository.saveAndFlush(c));
     }
 
+    /** @param escolheGarcom se false, o garçom da comanda não muda */
     @Transactional
-    public ComandaResponse atualizar(Long id, ComandaRequest req) {
+    public ComandaResponse atualizar(Long id, ComandaRequest req, boolean escolheGarcom) {
         Comanda c = obter(id);
         if (c.isAberta() && comandaRepository.existsByNumeroAndStatusAndIdNot(req.numero(), StatusComanda.ABERTA, id)) {
             throw new ConflitoException("A comanda " + req.numero() + " já está aberta");
         }
         // Garçom inativado durante o atendimento continua na comanda; só não pode ser escolhido de novo.
-        Garcom garcom = c.getGarcom() != null && req.garcomId().equals(c.getGarcom().getId())
-                ? c.getGarcom() : garcomAtivo(req.garcomId());
+        boolean mantem = !escolheGarcom
+                || (c.getGarcom() != null && c.getGarcom().getId().equals(req.garcomId()));
+        Garcom garcom = mantem ? c.getGarcom() : garcomAtivo(req.garcomId());
         c.atualizarIdentificacao(req.numero(), vazioParaNulo(req.mesa()), vazioParaNulo(req.cliente()),
                 vazioParaNulo(req.observacao()), garcom);
         comandaRepository.flush();
@@ -133,6 +137,28 @@ public class ComandaService {
     public ComandaResponse registrarAtendimento(Long id) {
         Comanda c = obter(id);
         c.registrarAtendimento();
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    public List<SolicitacaoFechamento> listarSolicitacoesFechamento() {
+        return comandaRepository
+                .findByStatusAndFechamentoSolicitadoEmIsNotNullOrderByFechamentoSolicitadoEmAsc(StatusComanda.ABERTA)
+                .stream().map(SolicitacaoFechamento::from).toList();
+    }
+
+    @Transactional
+    public ComandaResponse solicitarFechamento(Long id, Long usuarioId) {
+        Comanda c = obter(id);
+        c.solicitarFechamento(usuario(usuarioId));
+        comandaRepository.flush();
+        return ComandaResponse.from(c);
+    }
+
+    @Transactional
+    public ComandaResponse desfazerSolicitacaoFechamento(Long id) {
+        Comanda c = obter(id);
+        c.desfazerSolicitacaoDeFechamento();
         comandaRepository.flush();
         return ComandaResponse.from(c);
     }
@@ -295,7 +321,19 @@ public class ComandaService {
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Comanda", id));
     }
 
+    private Long garcomDoUsuario(Long usuarioId) {
+        Garcom g = usuarioRepository.findById(usuarioId).map(Usuario::getGarcom).orElse(null);
+        if (g == null) {
+            throw new RegraNegocioException(
+                    "Seu usuário não está ligado a um garçom. Peça ao administrador para ligar em Cadastros › Usuários");
+        }
+        return g.getId();
+    }
+
     private Garcom garcomAtivo(Long id) {
+        if (id == null) {
+            throw new RegraNegocioException("Garçom é obrigatório");
+        }
         Garcom g = garcomRepository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Garçom", id));
         if (!g.isAtivo()) {

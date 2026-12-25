@@ -312,9 +312,9 @@ class SegurancaWebMvcTest {
     void operadorEscolheOGarcomDaComanda() throws Exception {
         mvc.perform(get("/api/comandas/garcons").header(HttpHeaders.AUTHORIZATION, bearer(operador)))
                 .andExpect(status().isOk());
-        mvc.perform(post("/api/comandas").header(HttpHeaders.AUTHORIZATION, bearer(operador))
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"numero\":1}"))
-                .andExpect(status().isBadRequest());
+        // A falta do garçom é recusada no serviço: só é obrigatório para quem o escolhe
+        como(operador, "PUT", "/api/comandas/1", "{\"numero\":1,\"garcomId\":7}").andExpect(status().isOk());
+        verify(comandaService).atualizar(eq(1L), any(), eq(true));
     }
 
     @Test
@@ -422,7 +422,7 @@ class SegurancaWebMvcTest {
     @Test
     void todaRotaExigeUmaPermissaoQueExiste() {
         Set<String> semPermissao = Set.of("AuthController.me", "AuthController.verificacao", "AuthController.escolherModo",
-                "AvisoEstoqueController.confirmarPorLink");
+                "AvisoEstoqueController.confirmarPorLink", "GarcomController.meuExtrato");
         Set<String> existentes = Permissao.TODAS.stream().map(Permissao::codigo).collect(Collectors.toSet());
         existentes.add("ADMIN");
         var nossas = rotas.getHandlerMethods().values().stream()
@@ -508,6 +508,34 @@ class SegurancaWebMvcTest {
         usarPerfil("COMANDAS_CONSULTAR", "COMANDAS_EXCLUIR");
         como(operador, "POST", "/api/comandas/2/cancelar", motivo).andExpect(status().isOk());
         verify(comandaService).cancelar(eq(2L), any(), eq(3L), eq(true));
+    }
+
+    @Test
+    void garcomAtendeMasNaoFechaNemEscolheOGarcom() throws Exception {
+        operador.atualizar(operador.getNome(), operador.getEmail(), PerfisTeste.GARCOM, true);
+        String comanda = "{\"numero\":7,\"garcomId\":9}";
+        como(operador, "PUT", "/api/comandas/1", comanda).andExpect(status().isOk());
+        verify(comandaService).atualizar(eq(1L), any(), eq(false));
+        como(gerente, "PUT", "/api/comandas/1", comanda).andExpect(status().isOk());
+        verify(comandaService).atualizar(eq(1L), any(), eq(true));
+        como(operador, "POST", "/api/comandas/1/atendimento", "").andExpect(status().isOk());
+
+        como(operador, "POST", "/api/comandas/1/solicitacao-fechamento", "").andExpect(status().isOk());
+        verify(comandaService).solicitarFechamento(1L, 3L);
+        como(operador, "DELETE", "/api/comandas/1/solicitacao-fechamento", "").andExpect(status().isOk());
+        como(operador, "GET", "/api/comandas/solicitacoes-fechamento", "").andExpect(status().isForbidden());
+        como(gerente, "GET", "/api/comandas/solicitacoes-fechamento", "").andExpect(status().isOk());
+
+        String pagamento = "\"pagamentos\":[{\"forma\":\"DINHEIRO\",\"valor\":10}]}";
+        como(operador, "POST", "/api/comandas/1/fechar", "{\"taxaServico\":true," + pagamento)
+                .andExpect(status().isForbidden());
+        como(operador, "POST", "/api/comandas/balcao", "{\"itens\":[{\"produtoId\":1,\"quantidade\":1}]," + pagamento)
+                .andExpect(status().isForbidden());
+        como(operador, "POST", "/api/comandas/1/cancelar", "{\"motivo\":\"Erro\"}").andExpect(status().isForbidden());
+
+        como(operador, "GET", "/api/garcons/meu-extrato?mes=2026-12", "").andExpect(status().isOk());
+        verify(garcomService).meuExtrato(3L, java.time.YearMonth.of(2026, 12));
+        como(operador, "GET", "/api/garcons/7/extrato", "").andExpect(status().isForbidden());
     }
 
     @Test

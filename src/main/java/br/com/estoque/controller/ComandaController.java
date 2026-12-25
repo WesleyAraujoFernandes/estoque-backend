@@ -72,7 +72,7 @@ public class ComandaController {
     }
 
     @PostMapping("/balcao")
-    @PreAuthorize("hasAuthority('COMANDAS_INCLUIR')")
+    @PreAuthorize("hasAuthority('COMANDAS_FECHAR')")
     @Operation(summary = "Venda de balcão: itens e pagamento de uma vez; já sai fechada e baixa o estoque")
     public ResponseEntity<ComandaResponse> venderBalcao(@Valid @RequestBody VendaBalcaoRequest req,
             Authentication auth) {
@@ -84,9 +84,10 @@ public class ComandaController {
 
     @PostMapping
     @PreAuthorize("hasAuthority('COMANDAS_INCLUIR')")
-    @Operation(summary = "Abre uma comanda (409 se já houver uma aberta com o mesmo número)")
+    @Operation(summary = "Abre uma comanda (409 se já houver uma aberta com o mesmo número). "
+            + "Sem COMANDAS_FECHAR, sai no nome do garçom ligado ao usuário")
     public ResponseEntity<ComandaResponse> abrir(@Valid @RequestBody ComandaRequest req, Authentication auth) {
-        ComandaResponse criada = service.abrir(req, UsuarioLogado.id(auth));
+        ComandaResponse criada = service.abrir(req, UsuarioLogado.id(auth), pode(auth, "COMANDAS_FECHAR"));
         var location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(criada.id()).toUri();
         return ResponseEntity.created(location).body(criada);
@@ -94,9 +95,11 @@ public class ComandaController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAuthority('COMANDAS_ALTERAR')")
-    @Operation(summary = "Altera número, mesa, cliente, garçom ou observação de uma comanda aberta")
-    public ComandaResponse atualizar(@PathVariable Long id, @Valid @RequestBody ComandaRequest req) {
-        return service.atualizar(id, req);
+    @Operation(summary = "Altera número, mesa, cliente, garçom (só com COMANDAS_FECHAR) ou "
+            + "observação de uma comanda aberta")
+    public ComandaResponse atualizar(@PathVariable Long id, @Valid @RequestBody ComandaRequest req,
+            Authentication auth) {
+        return service.atualizar(id, req, pode(auth, "COMANDAS_FECHAR"));
     }
 
     @PostMapping("/{id}/atendimento")
@@ -104,6 +107,27 @@ public class ComandaController {
     @Operation(summary = "Registra que a mesa foi atendida, mesmo sem pedido: zera o tempo sem atendimento")
     public ComandaResponse registrarAtendimento(@PathVariable Long id) {
         return service.registrarAtendimento(id);
+    }
+
+    @GetMapping("/solicitacoes-fechamento")
+    @PreAuthorize("hasAuthority('COMANDAS_FECHAR')")
+    @Operation(summary = "Comandas abertas em que pediram o fechamento da conta, a que espera há mais tempo primeiro")
+    public List<SolicitacaoFechamento> solicitacoesFechamento() {
+        return service.listarSolicitacoesFechamento();
+    }
+
+    @PostMapping("/{id}/solicitacao-fechamento")
+    @PreAuthorize("hasAuthority('COMANDAS_ALTERAR')")
+    @Operation(summary = "Pede a quem tem COMANDAS_FECHAR que feche a conta")
+    public ComandaResponse solicitarFechamento(@PathVariable Long id, Authentication auth) {
+        return service.solicitarFechamento(id, UsuarioLogado.id(auth));
+    }
+
+    @DeleteMapping("/{id}/solicitacao-fechamento")
+    @PreAuthorize("hasAuthority('COMANDAS_ALTERAR')")
+    @Operation(summary = "Desfaz o pedido de fechamento")
+    public ComandaResponse desfazerSolicitacaoFechamento(@PathVariable Long id) {
+        return service.desfazerSolicitacaoFechamento(id);
     }
 
     @PostMapping("/{id}/itens")
@@ -130,7 +154,7 @@ public class ComandaController {
     }
 
     @PostMapping("/{id}/fechar")
-    @PreAuthorize("hasAuthority('COMANDAS_ALTERAR')")
+    @PreAuthorize("hasAuthority('COMANDAS_FECHAR')")
     @Operation(summary = "Fecha a comanda: confere pagamentos e baixa o estoque")
     public ComandaResponse fechar(@PathVariable Long id, @Valid @RequestBody FecharComandaRequest req,
             Authentication auth) {
@@ -138,13 +162,15 @@ public class ComandaController {
     }
 
     @PostMapping("/{id}/cancelar")
-    @PreAuthorize("hasAnyAuthority('COMANDAS_ALTERAR', 'COMANDAS_EXCLUIR')")
+    @PreAuthorize("hasAnyAuthority('COMANDAS_FECHAR', 'COMANDAS_EXCLUIR')")
     @Operation(summary = "Cancela a comanda. Aberta: sem cobrança e sem mexer no estoque. "
             + "Fechada (só com COMANDAS_EXCLUIR): desfaz a venda e devolve os itens ao estoque")
     public ComandaResponse cancelar(@PathVariable Long id, @Valid @RequestBody CancelarComandaRequest req,
             Authentication auth) {
-        boolean podeEstornar = auth.getAuthorities().stream()
-                .anyMatch(a -> "COMANDAS_EXCLUIR".equals(a.getAuthority()));
-        return service.cancelar(id, req, UsuarioLogado.id(auth), podeEstornar);
+        return service.cancelar(id, req, UsuarioLogado.id(auth), pode(auth, "COMANDAS_EXCLUIR"));
+    }
+
+    private static boolean pode(Authentication auth, String permissao) {
+        return auth.getAuthorities().stream().anyMatch(a -> permissao.equals(a.getAuthority()));
     }
 }

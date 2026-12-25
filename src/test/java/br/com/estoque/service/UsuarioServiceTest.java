@@ -1,12 +1,15 @@
 package br.com.estoque.service;
 
+import br.com.estoque.domain.Garcom;
 import br.com.estoque.domain.Perfil;
 import br.com.estoque.domain.PerfisTeste;
+import br.com.estoque.domain.Turno;
 import br.com.estoque.domain.Usuario;
 import br.com.estoque.dto.UsuarioDtos.UsuarioAtualizacaoRequest;
 import br.com.estoque.dto.UsuarioDtos.UsuarioCriacaoRequest;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RegraNegocioException;
+import br.com.estoque.repository.GarcomRepository;
 import br.com.estoque.repository.PerfilRepository;
 import br.com.estoque.repository.UsuarioRepository;
 import br.com.estoque.security.KeycloakUsuarios;
@@ -41,6 +44,8 @@ class UsuarioServiceTest {
     @Mock
     private PerfilRepository perfilRepository;
     @Mock
+    private GarcomRepository garcomRepository;
+    @Mock
     private KeycloakUsuarios keycloak;
 
     private UsuarioService service;
@@ -48,7 +53,7 @@ class UsuarioServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new UsuarioService(repository, perfilRepository, keycloak);
+        service = new UsuarioService(repository, perfilRepository, keycloak, garcomRepository);
         admin = new Usuario("Admin", "admin@estoque.local", PerfisTeste.ADMIN);
         ReflectionTestUtils.setField(admin, "id", 1L);
         for (Perfil p : List.of(PerfisTeste.ADMIN, PerfisTeste.GERENTE, PerfisTeste.OPERADOR)) {
@@ -59,7 +64,7 @@ class UsuarioServiceTest {
     @Test
     void criaNoKeycloakComEmailMinusculo() {
         when(keycloak.criar("Ana", "ana@estoque.local", true, "12345678")).thenReturn("kc-ana");
-        var resp = service.criar(new UsuarioCriacaoRequest("Ana", " Ana@Estoque.Local ", "12345678", PerfisTeste.OPERADOR.getId()));
+        var resp = service.criar(new UsuarioCriacaoRequest("Ana", " Ana@Estoque.Local ", "12345678", PerfisTeste.OPERADOR.getId(), null));
         assertThat(resp.email()).isEqualTo("ana@estoque.local");
         verify(repository, times(2)).saveAndFlush(argThat(u -> "kc-ana".equals(u.getKeycloakId())));
     }
@@ -70,7 +75,7 @@ class UsuarioServiceTest {
         when(repository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0))
                 .thenThrow(new DataIntegrityViolationException("falhou"));
         assertThatThrownBy(() -> service.criar(
-                new UsuarioCriacaoRequest("Ana", "ana@estoque.local", "12345678", PerfisTeste.OPERADOR.getId())))
+                new UsuarioCriacaoRequest("Ana", "ana@estoque.local", "12345678", PerfisTeste.OPERADOR.getId(), null)))
                 .isInstanceOf(DataIntegrityViolationException.class);
         verify(keycloak).excluir("kc-ana");
     }
@@ -82,7 +87,7 @@ class UsuarioServiceTest {
         when(repository.findById(2L)).thenReturn(Optional.of(ana));
 
         service.atualizar(2L, new UsuarioAtualizacaoRequest("Ana Souza", "ana.souza@estoque.local",
-                PerfisTeste.OPERADOR.getId(), false), 1L);
+                PerfisTeste.OPERADOR.getId(), false, null), 1L);
         verify(keycloak).atualizar("kc-ana", "Ana Souza", "ana.souza@estoque.local", false);
 
         service.redefinirSenha(2L, "provisoria-1");
@@ -93,14 +98,14 @@ class UsuarioServiceTest {
     void recusaEmailDuplicado() {
         when(repository.existsByEmailIgnoreCase("ana@estoque.local")).thenReturn(true);
         assertThatThrownBy(() -> service.criar(
-                new UsuarioCriacaoRequest("Ana", "ana@estoque.local", "12345678", PerfisTeste.OPERADOR.getId())))
+                new UsuarioCriacaoRequest("Ana", "ana@estoque.local", "12345678", PerfisTeste.OPERADOR.getId(), null)))
                 .isInstanceOf(ConflitoException.class);
     }
 
     @Test
     void adminNaoPodeInativarASiMesmo() {
         when(repository.findById(1L)).thenReturn(Optional.of(admin));
-        var req = new UsuarioAtualizacaoRequest("Admin", "admin@estoque.local", PerfisTeste.ADMIN.getId(), false);
+        var req = new UsuarioAtualizacaoRequest("Admin", "admin@estoque.local", PerfisTeste.ADMIN.getId(), false, null);
         assertThatThrownBy(() -> service.atualizar(1L, req, 1L)).isInstanceOf(RegraNegocioException.class);
     }
 
@@ -108,10 +113,33 @@ class UsuarioServiceTest {
     void naoRemoveOUltimoAdminAtivo() {
         when(repository.findById(1L)).thenReturn(Optional.of(admin));
         when(repository.countByPerfilAdminTrueAndAtivoTrue()).thenReturn(1L);
-        var req = new UsuarioAtualizacaoRequest("Admin", "admin@estoque.local", PerfisTeste.GERENTE.getId(), true);
+        var req = new UsuarioAtualizacaoRequest("Admin", "admin@estoque.local", PerfisTeste.GERENTE.getId(), true, null);
         assertThatThrownBy(() -> service.atualizar(1L, req, 99L))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessageContaining("pelo menos um administrador");
+    }
+
+    @Test
+    void cadaGarcomTemUmLoginSo() {
+        Garcom bia = new Garcom("Bia", Turno.NOITE);
+        ReflectionTestUtils.setField(bia, "id", 7L);
+        Usuario ana = new Usuario("Ana", "ana@estoque.local", PerfisTeste.OPERADOR);
+        ReflectionTestUtils.setField(ana, "id", 2L);
+        when(garcomRepository.findById(7L)).thenReturn(Optional.of(bia));
+        when(repository.findById(2L)).thenReturn(Optional.of(ana));
+        var comBia = new UsuarioAtualizacaoRequest("Ana", "ana@estoque.local", PerfisTeste.OPERADOR.getId(), true, 7L);
+        assertThat(service.atualizar(2L, comBia, 1L).garcom().nome()).isEqualTo("Bia");
+
+        // Salvar de novo o mesmo usuário não conta como repetido; outro usuário, sim
+        when(repository.findByGarcomId(7L)).thenReturn(Optional.of(ana));
+        assertThat(service.atualizar(2L, comBia, 1L).garcom().id()).isEqualTo(7L);
+        assertThatThrownBy(() -> service.criar(new UsuarioCriacaoRequest("Caio", "caio@estoque.local", "12345678",
+                PerfisTeste.OPERADOR.getId(), 7L)))
+                .isInstanceOf(ConflitoException.class).hasMessageContaining("Bia já usa o login de Ana");
+        verify(keycloak, never()).criar(any(), any(), anyBoolean(), any());
+
+        var semGarcom = new UsuarioAtualizacaoRequest("Ana", "ana@estoque.local", PerfisTeste.OPERADOR.getId(), true, null);
+        assertThat(service.atualizar(2L, semGarcom, 1L).garcom()).isNull();
     }
 
     @Test

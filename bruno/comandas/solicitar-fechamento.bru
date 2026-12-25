@@ -1,0 +1,15 @@
+meta {
+  name: Solicitar fechamento
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/solicitacao-fechamento
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

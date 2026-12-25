@@ -1,0 +1,15 @@
+meta {
+  name: Desfazer solicitação de fechamento
+  type: http
+  seq: 18
+}
+
+delete {
+  url: {{baseUrl}}/api/comandas/{{comandaId}}/solicitacao-fechamento
+  body: none
+  auth: inherit
+}
+
+assert {
+  res.status: eq 200
+}

@@ -77,6 +77,13 @@ public class GarcomController {
         return service.alterarStatus(id, false);
     }
 
+    @GetMapping("/meu-extrato")
+    @Operation(summary = "Extrato do mês (AAAA-MM) do garçom ligado ao usuário logado; não exige permissão")
+    public ExtratoResponse meuExtrato(
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth mes, Authentication auth) {
+        return service.meuExtrato(UsuarioLogado.id(auth), mes);
+    }
+
     @GetMapping("/{id}/extrato")
     @PreAuthorize("hasAuthority('GARCONS_CONSULTAR')")
     @Operation(summary = "Acerto do mês (AAAA-MM; sem valor, o atual): salário fixo + comissões - descontos")

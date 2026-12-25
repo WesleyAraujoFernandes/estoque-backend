@@ -210,7 +210,7 @@ class ComandaServiceTest {
     void naoAbreNumeroQueJaEstaAberto() {
         when(comandaRepository.existsByNumeroAndStatus(8, StatusComanda.ABERTA)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.abrir(new ComandaRequest(8, null, null, null, 7L), 1L))
+        assertThatThrownBy(() -> service.abrir(new ComandaRequest(8, null, null, null, 7L), 1L, true))
                 .isInstanceOf(ConflitoException.class)
                 .hasMessageContaining("já está aberta");
         verify(comandaRepository, never()).saveAndFlush(any());
@@ -221,7 +221,7 @@ class ComandaServiceTest {
         garcom.inativar();
         when(garcomRepository.findById(7L)).thenReturn(Optional.of(garcom));
 
-        assertThatThrownBy(() -> service.abrir(new ComandaRequest(9, null, null, null, 7L), 1L))
+        assertThatThrownBy(() -> service.abrir(new ComandaRequest(9, null, null, null, 7L), 1L, true))
                 .isInstanceOf(RegraNegocioException.class).hasMessageContaining("inativo");
         verify(comandaRepository, never()).saveAndFlush(any());
     }
@@ -234,10 +234,49 @@ class ComandaServiceTest {
         when(comandaRepository.findDetalhadaById(100L)).thenReturn(Optional.of(comanda));
         when(garcomRepository.findById(9L)).thenReturn(Optional.of(outro));
 
-        assertThat(service.atualizar(100L, new ComandaRequest(8, "3", null, null, 7L)).garcom().nome())
+        assertThat(service.atualizar(100L, new ComandaRequest(8, "3", null, null, 7L), true).garcom().nome())
                 .isEqualTo("Ana");
-        assertThatThrownBy(() -> service.atualizar(100L, new ComandaRequest(8, "3", null, null, 9L)))
+        assertThatThrownBy(() -> service.atualizar(100L, new ComandaRequest(8, "3", null, null, 9L), true))
                 .isInstanceOf(RegraNegocioException.class).hasMessageContaining("Bia");
+    }
+
+    @Test
+    void garcomAbreSempreNoProprioNome() {
+        Usuario login = new Usuario("Ana", "ana@estoque.local", PerfisTeste.OPERADOR);
+        login.ligarGarcom(garcom);
+        when(usuarioRepository.findById(5L)).thenReturn(Optional.of(login));
+        when(garcomRepository.findById(7L)).thenReturn(Optional.of(garcom));
+        when(comandaRepository.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+
+        // Mesmo pedindo outro garçom
+        assertThat(service.abrir(new ComandaRequest(9, null, null, null, 9L), 5L, false).garcom().id()).isEqualTo(7L);
+
+        garcom.inativar();
+        assertThatThrownBy(() -> service.abrir(new ComandaRequest(10, null, null, null, null), 5L, false))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining("inativo");
+    }
+
+    @Test
+    void semGarcomLigadoAoLoginNaoAbre() {
+        when(usuarioRepository.findById(5L))
+                .thenReturn(Optional.of(new Usuario("Ana", "ana@estoque.local", PerfisTeste.OPERADOR)));
+        assertThatThrownBy(() -> service.abrir(new ComandaRequest(9, null, null, null, 7L), 5L, false))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining("não está ligado");
+        verify(comandaRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void quemEscolheOGarcomPrecisaInformar() {
+        assertThatThrownBy(() -> service.abrir(new ComandaRequest(9, null, null, null, null), 1L, true))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining("obrigatório");
+    }
+
+    @Test
+    void garcomNaoTrocaOGarcomDaComanda() {
+        when(comandaRepository.findDetalhadaById(100L)).thenReturn(Optional.of(comanda));
+        var resp = service.atualizar(100L, new ComandaRequest(8, "4", null, null, 9L), false);
+        assertThat(resp.mesa()).isEqualTo("4");
+        assertThat(resp.garcom().id()).isEqualTo(7L);
     }
 
     @Test

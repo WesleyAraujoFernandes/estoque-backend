@@ -8,6 +8,7 @@ import java.util.Set;
 import static br.com.estoque.domain.Acao.ALTERAR;
 import static br.com.estoque.domain.Acao.CONSULTAR;
 import static br.com.estoque.domain.Acao.EXCLUIR;
+import static br.com.estoque.domain.Acao.FECHAR;
 import static br.com.estoque.domain.Acao.INCLUIR;
 
 /**
@@ -16,9 +17,11 @@ import static br.com.estoque.domain.Acao.INCLUIR;
  */
 public enum Modulo {
     COMANDAS("Comandas e balcão", "Atendimento",
-            "Incluir: abrir comanda e vender no balcão. Alterar: lançar itens, fechar e cancelar comanda aberta. "
+            "Incluir: abrir comanda. Alterar: lançar itens e registrar atendimento. "
+                    + "Fechar: receber a conta, vender no balcão, cancelar comanda aberta e escolher o garçom; "
+                    + "sem isso, a comanda sai no nome do garçom ligado ao usuário. "
                     + "Excluir: estornar comanda já fechada.",
-            CONSULTAR, INCLUIR, ALTERAR, EXCLUIR),
+            CONSULTAR, INCLUIR, ALTERAR, FECHAR, EXCLUIR),
     MOVIMENTACOES("Movimentações", "Estoque",
             "Incluir: registrar entrada, saída e ajuste. Excluir: cancelar compra.",
             CONSULTAR, INCLUIR, EXCLUIR),
