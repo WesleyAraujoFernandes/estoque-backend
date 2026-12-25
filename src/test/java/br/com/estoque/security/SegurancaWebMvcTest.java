@@ -421,7 +421,7 @@ class SegurancaWebMvcTest {
     /** Rota nova sem permissão, ou com uma que não existe, não passa daqui. */
     @Test
     void todaRotaExigeUmaPermissaoQueExiste() {
-        Set<String> semPermissao = Set.of("AuthController.me", "AuthController.verificacao",
+        Set<String> semPermissao = Set.of("AuthController.me", "AuthController.verificacao", "AuthController.escolherModo",
                 "AvisoEstoqueController.confirmarPorLink");
         Set<String> existentes = Permissao.TODAS.stream().map(Permissao::codigo).collect(Collectors.toSet());
         existentes.add("ADMIN");
@@ -453,6 +453,13 @@ class SegurancaWebMvcTest {
                 "/api/avisos-estoque/preferencias", "/api/relatorios/estoque", "/api/perfis", "/api/usuarios")) {
             como(operador, "GET", url, "").andExpect(status().isForbidden());
         }
+    }
+
+    @Test
+    void qualquerUsuarioEscolheOProprioModo() throws Exception {
+        usarPerfil();
+        como(operador, "PUT", "/api/auth/modo-escuro", "{\"modoEscuro\":false}").andExpect(status().isNoContent());
+        como(operador, "PUT", "/api/auth/modo-escuro", "{}").andExpect(status().isBadRequest());
     }
 
     @Test

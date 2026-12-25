@@ -218,6 +218,7 @@ Todas exigem o token, menos `POST /api/avisos-estoque/confirmar-link`. A lista c
 | PATCH          | `/api/usuarios/{id}/senha` | Define uma senha provisória (ADMIN)                      |
 | GET            | `/api/usuarios/verificacao` | Ids de quem usa a verificação em duas etapas (ADMIN)    |
 | DELETE         | `/api/usuarios/{id}/verificacao` | Remove a de quem perdeu ou trocou o celular (ADMIN) |
+| PUT            | `/api/auth/modo-escuro`    | Grava o modo escuro ou claro do usuário logado           |
 | GET            | `/api/auth/verificacao`    | Se o usuário logado usa a verificação                    |
 | GET/POST       | `/api/perfis`              | Lista e cria perfis de acesso (ADMIN)                    |
 | GET            | `/api/perfis/modulos`      | Módulos e ações que podem ser liberados (ADMIN)          |

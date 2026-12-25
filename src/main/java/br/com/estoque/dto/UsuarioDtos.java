@@ -76,12 +76,15 @@ public final class UsuarioDtos {
     public record VerificacaoResponse(boolean ativa, String autenticadorId) {
     }
 
+    public record ModoEscuroRequest(@NotNull(message = "Informe o modo") Boolean modoEscuro) {
+    }
+
     /** @param permissoes o que o usuário pode fazer, no formato MODULO_ACAO (ex.: PRODUTOS_CONSULTAR) */
     public record UsuarioLogadoResponse(Long id, String nome, String email, String perfil, boolean admin,
-                                        List<String> permissoes) {
+                                        boolean modoEscuro, List<String> permissoes) {
         public static UsuarioLogadoResponse from(Usuario u) {
             return new UsuarioLogadoResponse(u.getId(), u.getNome(), u.getEmail(), u.getPerfil().getNome(),
-                    u.getPerfil().isAdmin(),
+                    u.getPerfil().isAdmin(), u.isModoEscuro(),
                     u.getPerfil().getPermissoes().stream().map(Permissao::codigo).sorted().toList());
         }
     }

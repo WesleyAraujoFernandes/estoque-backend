@@ -147,4 +147,12 @@ class UsuarioServiceTest {
         service.removerVerificacao(1L, 2L);
         verify(keycloak).removerVerificacao("kc-1");
     }
+
+    @Test
+    void comecaNoEscuroEGuardaAEscolhaDoUsuario() {
+        when(repository.findById(1L)).thenReturn(Optional.of(admin));
+        assertThat(service.logado(1L).modoEscuro()).isTrue();
+        service.escolherModo(1L, false);
+        assertThat(service.logado(1L).modoEscuro()).isFalse();
+    }
 }
