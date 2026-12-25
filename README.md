@@ -1,11 +1,21 @@
-# Controle de Estoque — Backend
+# StockOnYou · Backend
 
-API REST em **Spring Boot 4.1** (Java 21) com **PostgreSQL 17** e migrações **Flyway**.
-O frontend (Angular 20 + Tailwind) vai consumir esta API.
+API de estoque, comandas e venda de balcão para bares e restaurantes. **Spring Boot 4.2** (Java 21), **PostgreSQL 17**,
+migrações **Flyway** e login pelo **Keycloak**.
+
+| Repositório                                                                     | O que tem                              |
+|---------------------------------------------------------------------------------|----------------------------------------|
+| `estoque-backend` (este)                                                        | API, backup, acesso pela rede e início com o Windows |
+| [`estoque-frontend`](https://github.com/WesleyAraujoFernandes/estoque-frontend) | Telas para computador, tablet e celular |
+| `estoque-infra` (privado)                                                       | Atalhos para ligar e parar os contêineres |
+
+**Neste README:** [Como rodar](#como-rodar) · [Iniciar com o Windows](#iniciar-com-o-windows) · [Backup](#backup) ·
+[Celulares e tablets](#celulares-e-tablets-da-rede) · [Autenticação](#autenticação-e-autorização) · [Modelo](#modelo) ·
+[Endpoints](#endpoints) · [Estrutura](#estrutura)
 
 ## Como rodar
 
-Pré-requisitos: JDK 21, Maven 3.9+ e Docker.
+Pré-requisitos: JDK 21, Maven 3.9+, Docker e o Keycloak configurado ([como fazer](#configurar-o-keycloak)).
 
 ```bash
 # 1. Sobe o PostgreSQL
@@ -122,7 +132,7 @@ node keycloak/configurar.js
 O script cria ou corrige o realm e os clientes, e pode ser repetido. A chave que o backend usa para cadastrar
 usuários fica em `keycloak.properties`, fora do Git; em produção, use `KEYCLOAK_CLIENT_SECRET`.
 As telas de login têm o visual do StockOnYou (tema em `keycloak/temas/stockonyou`), que o script copia para o
-contêiner. Se o contêiner for recriado, execute o script de novo.
+contêiner. Na instalação de `rede/`, o tema já fica ligado ao contêiner: depois de alterá-lo, execute `rede/instalar.ps1`.
 Para ligar o "Esqueci minha senha", copie `keycloak/email.exemplo.properties` para `email.properties` (fora do Git),
 preencha e execute o script de novo. No Gmail, use uma senha de app. O link do e-mail vale 15 minutos.
 
@@ -167,9 +177,10 @@ administrador, e o sistema sempre mantém pelo menos um administrador ativo.
 
 ## Modelo
 
-- **Categoria**: nome único.
+- **Categoria** (tipo de produto): nome único.
 - **Fornecedor**: CNPJ opcional e único. Ao ser excluído com produtos vinculados ou compras registradas, é apenas inativado.
-- **Produto**: SKU único (gravado em maiúsculas), unidade, preços, estoque mínimo, categoria e fornecedor.
+- **Produto**: SKU único (gravado em maiúsculas), unidade, preços, estoque mínimo e ideal, e categoria. Pode ter vários
+  fornecedores, cada um com o preço e as unidades da embalagem, para comparar o preço por unidade.
   O saldo (`quantidade`) **nunca** é editado diretamente, somente por movimentações.
 - **Movimentação**: registro imutável com saldo anterior e posterior.
   Na entrada por compra (`compra`), guarda o fornecedor, a embalagem e o preço pago, que passa a ser o preço
@@ -180,35 +191,99 @@ administrador, e o sistema sempre mantém pelo menos um administrador ativo.
   - `SAIDA`: subtrai do saldo. Recusa a saída se o saldo for insuficiente.
   - `AJUSTE`: `quantidade` passa a ser o novo saldo (inventário). O campo `observacao` é obrigatório.
 
+- **Comanda**: de mesa ou de balcão. Ao fechar, os itens saem do estoque; a conta pode ter taxa de serviço, desconto e mais de
+  uma forma de pagamento. Cancelar uma comanda fechada faz o estorno. Cada venda guarda o preço, o custo e a comissão da
+  época: um reajuste não altera o que já foi vendido.
+- **Garçom**: salário fixo opcional, comissão padrão e, se houver, porcentagem própria por turno e por dia da semana (vale a
+  maior das duas). Sem taxa de serviço paga, a comanda não gera comissão. O extrato é mensal: salário + comissões − descontos.
+- **Alerta**: aberto quando o produto se aproxima do estoque mínimo. Aparece no login, na frequência escolhida.
+
 A linha do produto é travada (`SELECT ... FOR UPDATE`) durante a movimentação, então duas saídas simultâneas não deixam o saldo errado.
 
 ## Endpoints
 
-| Método | Rota                                 | Descrição                                              |
-|--------|--------------------------------------|--------------------------------------------------------|
-| GET    | `/api/auth/me`                       | Dados e permissões do usuário logado                   |
-| GET    | `/api/usuarios`                      | Lista usuários (ADMIN)                                 |
-| GET/POST/PUT | `/api/usuarios/{id}`           | Detalhe, cria e atualiza nome, e-mail, perfil e ativo (ADMIN) |
-| PATCH  | `/api/usuarios/{id}/senha`           | Define nova senha para o usuário (ADMIN)               |
-| GET/POST | `/api/perfis`                      | Lista e cria perfis de acesso (ADMIN)                  |
-| GET    | `/api/perfis/modulos`                | Módulos e ações que podem ser liberados (ADMIN)        |
-| GET/PUT/DELETE | `/api/perfis/{id}`           | Detalhe, altera e exclui (409 se houver usuários) (ADMIN) |
-| GET    | `/api/categorias`                    | Lista todas                                            |
-| GET    | `/api/categorias/{id}`               | Detalhe                                                |
-| POST   | `/api/categorias`                    | Cria                                                   |
-| PUT    | `/api/categorias/{id}`               | Atualiza                                               |
-| DELETE | `/api/categorias/{id}`               | Exclui (409 se houver produtos)                        |
-| GET    | `/api/fornecedores?nome=`            | Lista paginada                                         |
-| GET/POST/PUT/DELETE | `/api/fornecedores/{id}` | CRUD                                                   |
-| GET    | `/api/produtos`                      | Filtros: `busca`, `categoriaId`, `fornecedorId`, `ativo`, `abaixoDoMinimo` |
-| GET    | `/api/produtos/{id}`                 | Detalhe                                                |
-| POST   | `/api/produtos`                      | Cria (`estoqueInicial` opcional gera ENTRADA)          |
-| PUT    | `/api/produtos/{id}`                 | Atualiza o cadastro                                    |
-| PATCH  | `/api/produtos/{id}/ativar` \| `/inativar` | Ativa ou inativa                                 |
-| GET    | `/api/movimentacoes`                 | Filtros: `produtoId`, `tipo`, `dataInicio`, `dataFim`  |
-| POST   | `/api/movimentacoes`                 | Registra ENTRADA, SAIDA ou AJUSTE                      |
-| POST   | `/api/movimentacoes/{id}/cancelar`   | Cancela uma compra                                     |
-| GET    | `/api/dashboard/resumo`              | Total de produtos, abaixo do mínimo, valor em estoque, movimentações hoje |
+Todas exigem o token, menos `POST /api/avisos-estoque/confirmar-link`. A lista completa, com os campos, está no Swagger.
+
+### Usuário, usuários e perfis
+
+| Método         | Rota                       | Descrição                                                |
+|----------------|----------------------------|----------------------------------------------------------|
+| GET            | `/api/auth/me`             | Dados e permissões do usuário logado                     |
+| GET/POST       | `/api/usuarios`            | Lista e cria (ADMIN)                                     |
+| GET/PUT        | `/api/usuarios/{id}`       | Detalhe; altera nome, e-mail, perfil e situação (ADMIN)  |
+| PATCH          | `/api/usuarios/{id}/senha` | Define uma senha provisória (ADMIN)                      |
+| GET/POST       | `/api/perfis`              | Lista e cria perfis de acesso (ADMIN)                    |
+| GET            | `/api/perfis/modulos`      | Módulos e ações que podem ser liberados (ADMIN)          |
+| GET/PUT/DELETE | `/api/perfis/{id}`         | Detalhe, altera e exclui (409 se houver usuários) (ADMIN)|
+
+### Atendimento
+
+| Método | Rota                                       | Descrição                                                          |
+|--------|--------------------------------------------|--------------------------------------------------------------------|
+| GET    | `/api/comandas`                            | Histórico. Filtros: `status`, `tipo`, `numero`, `dataInicio`, `dataFim` |
+| GET    | `/api/comandas/abertas`                    | Comandas abertas                                                   |
+| GET    | `/api/comandas/garcons`                    | Garçons ativos, para escolher ao abrir                             |
+| POST   | `/api/comandas`                            | Abre uma comanda de mesa                                           |
+| POST   | `/api/comandas/balcao`                     | Venda de balcão                                                    |
+| GET/PUT| `/api/comandas/{id}`                       | Detalhe e atualização                                              |
+| POST   | `/api/comandas/{id}/atendimento`           | Registra que a mesa foi atendida                                   |
+| POST   | `/api/comandas/{id}/itens`                 | Lança um item                                                      |
+| POST   | `/api/comandas/{id}/itens/{itemId}/quantidade` | Altera a quantidade                                            |
+| DELETE | `/api/comandas/{id}/itens/{itemId}`        | Cancela o item                                                     |
+| POST   | `/api/comandas/{id}/fechar` \| `/cancelar` | Fecha a conta; cancela ou estorna                                  |
+
+### Estoque e alertas
+
+| Método   | Rota                                   | Descrição                                               |
+|----------|----------------------------------------|---------------------------------------------------------|
+| GET      | `/api/movimentacoes`                   | Filtros: `produtoId`, `tipo`, `dataInicio`, `dataFim`   |
+| GET      | `/api/movimentacoes/agrupadas`         | Somadas por dia, produto e tipo, com os mesmos filtros  |
+| GET      | `/api/movimentacoes/{id}`              | Detalhe                                                 |
+| POST     | `/api/movimentacoes`                   | Registra ENTRADA, SAIDA ou AJUSTE                       |
+| POST     | `/api/movimentacoes/{id}/cancelar`     | Cancela uma compra                                      |
+| GET      | `/api/alertas`                         | Filtros: `busca`, `importancia`, `situacao`, `ativo`    |
+| GET      | `/api/alertas/pendentes`               | Os que devem aparecer no login                          |
+| POST     | `/api/alertas/exibidos` \| `/descartar` \| `/{id}/restaurar` | Situação dos alertas para o usuário  |
+| PATCH    | `/api/alertas/{id}`                    | Liga, desliga e muda a frequência                       |
+| GET/PUT  | `/api/avisos-estoque/preferencias`     | Avisos por e-mail do usuário                            |
+| POST     | `/api/avisos-estoque/preferencias/teste` | Envia uma mensagem de teste                           |
+| GET      | `/api/avisos-estoque/pendente`         | Aviso aguardando confirmação                            |
+| POST     | `/api/avisos-estoque/confirmar` \| `/confirmar-link` | Confirma o recebimento, logado ou pelo link do e-mail |
+
+### Cadastros
+
+| Método         | Rota                                          | Descrição                                          |
+|----------------|-----------------------------------------------|----------------------------------------------------|
+| GET/POST       | `/api/produtos`                               | Lista (`busca`, `categoriaId`, `fornecedorId`, `ativo`, `abaixoDoMinimo`) e cria. `estoqueInicial` gera uma ENTRADA |
+| GET            | `/api/produtos/reposicao`                     | Produtos no estoque mínimo ou abaixo               |
+| GET/PUT        | `/api/produtos/{id}`                          | Detalhe e atualização do cadastro                  |
+| PATCH          | `/api/produtos/{id}/ativar` \| `/inativar`    | Ativa ou inativa                                   |
+| GET/POST       | `/api/categorias`                             | Lista e cria                                       |
+| GET/PUT/DELETE | `/api/categorias/{id}`                        | Detalhe, atualiza e exclui (409 se houver produtos)|
+| GET/POST       | `/api/fornecedores`                           | Lista paginada e cria                              |
+| GET/PUT/DELETE | `/api/fornecedores/{id}`                      | Detalhe, atualiza e exclui                         |
+| PATCH          | `/api/fornecedores/{id}/ativar` \| `/inativar`| Ativa ou inativa                                   |
+| GET/POST       | `/api/garcons`                                | Lista e cria                                       |
+| GET/PUT        | `/api/garcons/{id}`                           | Detalhe e atualização                              |
+| PATCH          | `/api/garcons/{id}/ativar` \| `/inativar`     | Ativa ou inativa                                   |
+| GET            | `/api/garcons/{id}/extrato?mes=2026-12`       | Salário, comissões e descontos do mês              |
+| GET/POST       | `/api/garcons/{id}/descontos`                 | Lista e lança descontos                            |
+| POST           | `/api/garcons/{id}/descontos/{descontoId}/cancelar` | Cancela um desconto                          |
+
+### Resumo e relatórios
+
+| Método | Rota                               | Descrição                                                                 |
+|--------|------------------------------------|---------------------------------------------------------------------------|
+| GET    | `/api/dashboard/resumo`            | Total de produtos, abaixo do mínimo, valor em estoque, movimentações hoje |
+| GET    | `/api/relatorios/vendas`           | Faturamento, ticket médio e taxa de serviço                               |
+| GET    | `/api/relatorios/produtos-vendidos`| Mais vendidos                                                             |
+| GET    | `/api/relatorios/estoque`          | Posição do estoque. Filtros: `categoriaId`, `somenteAbaixoDoMinimo`        |
+| GET    | `/api/relatorios/compras`          | Compras, com filtro opcional por `fornecedorId`                           |
+| GET    | `/api/relatorios/cancelamentos`    | Cancelamentos e ajustes                                                   |
+
+Os relatórios, menos o de estoque, exigem `dataInicio` e `dataFim`.
+
+### Paginação e erros
 
 Paginação: `?page=0&size=20&sort=nome,asc`. Resposta:
 
@@ -232,26 +307,26 @@ Erros seguem a RFC 9457 (`application/problem+json`). Erros de validação traze
 | 409    | Duplicidade (SKU, CNPJ, nome) ou edição concorrente      |
 | 422    | Regra de negócio (estoque insuficiente, produto inativo) |
 
-Veja `api.http` para exemplos prontos.
+A coleção do Bruno (`bruno/`) tem exemplos prontos.
 
 ## Estrutura
 
 ```
 src/main/java/br/com/estoque
-├── config/        CORS e OpenAPI
+├── config/        CORS, OpenAPI e tarefas agendadas
 ├── security/      Spring Security, tokens e usuários do Keycloak
 ├── controller/    Endpoints REST
 ├── domain/        Entidades JPA e enums
-├── dto/           Records de request/response
-├── exception/     Exceções e handler global
+├── dto/           Records de entrada e saída
+├── exception/     Exceções e tratamento de erros
 ├── repository/    Spring Data JPA
 └── service/       Regras de negócio
-src/main/resources/db/migration   Scripts Flyway
+src/main/resources/db/migration   Migrações Flyway
+
+backup/      Backup diário dos bancos
+bruno/       Coleção de requisições
+keycloak/    Configuração do realm, tema das telas de login e modelo de e-mail
+postman/     Coleção do Postman
+rede/        HTTPS para os aparelhos da rede
+servico/     Início da API com o Windows
 ```
-
-## Próximos passos
-
-- Frontend Angular 20 + Tailwind
-- Testes de integração com Testcontainers
-#   e s t o q u e - b a c k e n d  
- 
