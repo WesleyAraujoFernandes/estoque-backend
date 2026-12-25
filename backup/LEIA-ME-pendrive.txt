@@ -1,0 +1,14 @@
+﻿StockOnYou - cópias dos bancos
+
+Os arquivos .dump.enc estão cifrados. Só abrem com a senha criada na instalação.
+Não apague identificacao.txt: é por ele que o sistema reconhece este pen drive.
+
+PARA PROVAR QUE AS CÓPIAS ABREM (não altera o sistema)
+No PowerShell, com o Docker ligado, dentro desta pasta:
+  powershell -ExecutionPolicy Bypass -File .\restaurar.ps1 -Testar -Pasta .
+
+PARA RESTAURAR (sempre num banco novo)
+  powershell -ExecutionPolicy Bypass -File .\restaurar.ps1 -Arquivo .\estoque-AAAAMMDD-HHMMSS.dump.enc -Banco estoque_restaurado
+
+Em outro computador, instale antes o sistema (os contêineres estoque-postgres e postgres-estoque precisam existir).
+Instruções: README do projeto estoque-backend, em Backup.
