@@ -31,8 +31,10 @@ public final class ComandaDtos {
             @Size(max = 500, message = "Observação deve ter no máximo 500 caracteres")
             String observacao,
 
-            /** Quem atende a mesa e recebe a comissão. */
-            @NotNull(message = "Garçom é obrigatório")
+            /**
+             * Quem atende a mesa e recebe a comissão. Obrigatório para quem tem COMANDAS_FECHAR; para os
+             * demais é ignorado: a comanda sai no nome do garçom ligado ao login.
+             */
             Long garcomId
     ) {
     }
@@ -183,6 +185,9 @@ public final class ComandaDtos {
             String abertaPor,
             /** Abertura, pedido ou visita registrada, o que for mais recente. */
             OffsetDateTime ultimoAtendimentoEm,
+            /** Quando e quem pediu o fechamento da conta; null se ninguém pediu. */
+            OffsetDateTime fechamentoSolicitadoEm,
+            String fechamentoSolicitadoPor,
             /** Aberta cancelada: igual ao cancelamento. Fechada: momento do fechamento. */
             OffsetDateTime encerradaEm,
             String encerradaPor,
@@ -198,7 +203,8 @@ public final class ComandaDtos {
                     c.getGarcom() == null ? null : new Ref(c.getGarcom().getId(), c.getGarcom().getNome()),
                     c.getStatus(), c.isAberta() ? c.calcularSubtotal() : c.getSubtotal(), c.getTaxaServico(),
                     c.getDesconto(), c.getTotal(), c.getTroco(), c.getPessoas(), c.getMotivoCancelamento(),
-                    c.getAbertaEm(), nome(c.getAbertaPor()), c.getUltimoAtendimentoEm(), c.getEncerradaEm(), nome(c.getEncerradaPor()),
+                    c.getAbertaEm(), nome(c.getAbertaPor()), c.getUltimoAtendimentoEm(),
+                    c.getFechamentoSolicitadoEm(), nome(c.getFechamentoSolicitadoPor()), c.getEncerradaEm(), nome(c.getEncerradaPor()),
                     c.getCanceladaEm(), nome(c.getCanceladaPor()), c.isEstornada(),
                     c.getItens().stream().map(ComandaItemResponse::from).toList(),
                     c.getPagamentos().stream().map(p -> new PagamentoResponse(p.getForma(), p.getValor())).toList());
@@ -214,6 +220,7 @@ public final class ComandaDtos {
             String cliente,
             /** Nome do garçom; null em venda de balcão e em comandas antigas. */
             String garcom,
+            Long garcomId,
             StatusComanda status,
             /** Só nas abertas: quantidade de itens não cancelados. */
             Integer quantidadeItens,
@@ -222,6 +229,8 @@ public final class ComandaDtos {
             OffsetDateTime abertaEm,
             /** Abertura, pedido ou visita registrada, o que for mais recente. */
             OffsetDateTime ultimoAtendimentoEm,
+            /** Quando pediram o fechamento da conta; null se ninguém pediu. */
+            OffsetDateTime fechamentoSolicitadoEm,
             OffsetDateTime encerradaEm,
             /** Foi fechada e depois cancelada (itens devolvidos ao estoque). */
             boolean estornada
@@ -229,14 +238,27 @@ public final class ComandaDtos {
         /** Para comandas abertas (com itens carregados). */
         public static ComandaResumo deAberta(Comanda c) {
             int qtd = c.itensAtivos().stream().mapToInt(ComandaItem::getQuantidade).sum();
-            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), nome(c.getGarcom()),
-                    c.getStatus(), qtd, c.calcularSubtotal(), null, c.getAbertaEm(), c.getUltimoAtendimentoEm(), null, false);
+            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(),
+                    nome(c.getGarcom()), c.getGarcom() == null ? null : c.getGarcom().getId(),
+                    c.getStatus(), qtd, c.calcularSubtotal(), null, c.getAbertaEm(), c.getUltimoAtendimentoEm(),
+                    c.getFechamentoSolicitadoEm(), null, false);
         }
 
         /** Para comandas encerradas: usa os valores gravados, sem carregar itens. */
         public static ComandaResumo deEncerrada(Comanda c) {
-            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(), nome(c.getGarcom()),
-                    c.getStatus(), null, c.getSubtotal(), c.getTotal(), c.getAbertaEm(), c.getUltimoAtendimentoEm(), c.getEncerradaEm(), c.isEstornada());
+            return new ComandaResumo(c.getId(), c.getTipo(), c.getNumero(), c.getMesa(), c.getCliente(),
+                    nome(c.getGarcom()), c.getGarcom() == null ? null : c.getGarcom().getId(),
+                    c.getStatus(), null, c.getSubtotal(), c.getTotal(), c.getAbertaEm(), c.getUltimoAtendimentoEm(),
+                    c.getFechamentoSolicitadoEm(), c.getEncerradaEm(), c.isEstornada());
+        }
+    }
+
+    /** Conta que alguém pediu para fechar. */
+    public record SolicitacaoFechamento(Long comandaId, int numero, String mesa, String cliente,
+                                        OffsetDateTime solicitadoEm, String solicitadoPor) {
+        public static SolicitacaoFechamento from(Comanda c) {
+            return new SolicitacaoFechamento(c.getId(), c.getNumero(), c.getMesa(), c.getCliente(),
+                    c.getFechamentoSolicitadoEm(), nome(c.getFechamentoSolicitadoPor()));
         }
     }
 

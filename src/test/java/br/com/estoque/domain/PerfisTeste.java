@@ -7,13 +7,16 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Os perfis que a migração V21 cria. */
+/** Os perfis que as migrações criam. */
 public final class PerfisTeste {
 
     public static final Perfil ADMIN = admin();
     public static final Perfil GERENTE = com(2L, "Gerente", Permissao.TODAS);
     public static final Perfil OPERADOR = com(3L, "Operador", "COMANDAS_CONSULTAR", "COMANDAS_INCLUIR",
-            "COMANDAS_ALTERAR", "MOVIMENTACOES_CONSULTAR", "MOVIMENTACOES_INCLUIR", "PRODUTOS_CONSULTAR");
+            "COMANDAS_ALTERAR", "COMANDAS_FECHAR", "MOVIMENTACOES_CONSULTAR", "MOVIMENTACOES_INCLUIR", "PRODUTOS_CONSULTAR");
+
+    /** Criado na V24. */
+    public static final Perfil GARCOM = com(5L, "Garçom", "COMANDAS_CONSULTAR", "COMANDAS_INCLUIR", "COMANDAS_ALTERAR");
 
     private PerfisTeste() {
     }

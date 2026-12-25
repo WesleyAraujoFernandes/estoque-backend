@@ -110,6 +110,14 @@ public class Comanda {
     @Column(name = "comissao_valor", precision = 12, scale = 2)
     private BigDecimal comissaoValor;
 
+    /** Pedido do garçom para que a conta seja fechada; nulo se não houve ou se foi desfeito. */
+    @Column(name = "fechamento_solicitado_em")
+    private OffsetDateTime fechamentoSolicitadoEm;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "fechamento_solicitado_por_id")
+    private Usuario fechamentoSolicitadoPor;
+
     /** Evita que dois atendentes fechem ou alterem a mesma comanda ao mesmo tempo. */
     @Version
     private Long versao;
@@ -173,6 +181,32 @@ public class Comanda {
         this.ultimoAtendimentoEm = OffsetDateTime.now();
     }
 
+    /** Pedir de novo não muda o horário: vale o tempo de espera do cliente. Conta como atendimento. */
+    public void solicitarFechamento(Usuario usuario) {
+        exigirAberta();
+        if (itensAtivos().isEmpty()) {
+            throw new RegraNegocioException("A comanda não tem itens para fechar");
+        }
+        if (fechamentoSolicitadoEm == null) {
+            fechamentoSolicitadoEm = OffsetDateTime.now();
+            fechamentoSolicitadoPor = usuario;
+        }
+        registrarAtendimento();
+    }
+
+    public void desfazerSolicitacaoDeFechamento() {
+        exigirAberta();
+        fechamentoSolicitadoEm = null;
+        fechamentoSolicitadoPor = null;
+    }
+
+    /** Sem itens não há conta a fechar. */
+    private void aposCancelarItem() {
+        if (itensAtivos().isEmpty()) {
+            desfazerSolicitacaoDeFechamento();
+        }
+    }
+
     /**
      * Lança um produto. Cada produto ocupa uma só linha: se ele já está na comanda, a quantidade
      * é somada na linha existente (com o preço do primeiro lançamento) e a observação, se houver,
@@ -201,6 +235,7 @@ public class Comanda {
     public void cancelarItem(Long itemId, Usuario usuario) {
         exigirAberta();
         itemAtivo(itemId).cancelar(usuario);
+        aposCancelarItem();
     }
 
     /**
@@ -222,6 +257,7 @@ public class Comanda {
         }
         if (nova == 0) {
             item.cancelar(usuario);
+            aposCancelarItem();
         } else {
             item.alterarQuantidade(nova, usuario);
         }
@@ -432,6 +468,8 @@ public class Comanda {
     public Integer getPessoas() { return pessoas; }
     public String getMotivoCancelamento() { return motivoCancelamento; }
     public OffsetDateTime getAbertaEm() { return abertaEm; }
+    public OffsetDateTime getFechamentoSolicitadoEm() { return fechamentoSolicitadoEm; }
+    public Usuario getFechamentoSolicitadoPor() { return fechamentoSolicitadoPor; }
     public OffsetDateTime getUltimoAtendimentoEm() { return ultimoAtendimentoEm; }
     public Usuario getAbertaPor() { return abertaPor; }
     public OffsetDateTime getEncerradaEm() { return encerradaEm; }

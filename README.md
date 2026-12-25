@@ -161,15 +161,18 @@ Cada usuário tem um perfil, e cada perfil tem as permissões que o administrado
 
 | Ação        | Libera                                                               |
 |-------------|----------------------------------------------------------------------|
-| `CONSULTAR` | Ver a tela e os dados. As outras três só valem junto com ela         |
-| `INCLUIR`   | Cadastrar, abrir comanda, vender no balcão, registrar movimentação   |
-| `ALTERAR`   | Editar, lançar itens, fechar e cancelar comanda aberta               |
+| `CONSULTAR` | Ver a tela e os dados. As outras só valem junto com ela             |
+| `INCLUIR`   | Cadastrar, abrir comanda, registrar movimentação                     |
+| `ALTERAR`   | Editar, lançar itens                                                 |
+| `FECHAR`    | Fechar a conta, vender no balcão, cancelar comanda aberta e escolher o garçom (só em Comandas) |
 | `EXCLUIR`   | Excluir, ativar, inativar, estornar comanda fechada, cancelar compra |
 
 - Os módulos e as ações de cada um estão em `domain/Modulo.java`. Módulo novo: inclua-o ali e proteja as rotas
   com `@PreAuthorize("hasAuthority('MODULO_ACAO')")`. Um teste falha se uma rota ficar sem permissão.
 - O perfil **Administrador** tem sempre acesso total, não pode ser alterado e é o único que gerencia usuários e
-  perfis. **Gerente** e **Operador** vêm prontos e podem ser editados.
+  perfis. **Gerente**, **Operador** e **Garçom** vêm prontos e podem ser editados.
+- O login de um garçom é ligado ao cadastro dele em **Cadastros > Usuários** (`garcomId`). Sem `COMANDAS_FECHAR`, as
+  comandas que ele abre saem no nome dele e o garçom de uma comanda não pode ser trocado.
 - Alguns módulos usam dados de outros: quem atende lista os produtos mesmo sem acesso ao cadastro deles
   (`security/ConsultaCompartilhada.java`).
 
@@ -231,10 +234,13 @@ Todas exigem o token, menos `POST /api/avisos-estoque/confirmar-link`. A lista c
 | GET    | `/api/comandas`                            | Histórico. Filtros: `status`, `tipo`, `numero`, `dataInicio`, `dataFim` |
 | GET    | `/api/comandas/abertas`                    | Comandas abertas                                                   |
 | GET    | `/api/comandas/garcons`                    | Garçons ativos, para escolher ao abrir                             |
+| GET    | `/api/garcons/meu-extrato`                 | Extrato do garçom ligado ao usuário logado. Filtro: `mes` (AAAA-MM) |
 | POST   | `/api/comandas`                            | Abre uma comanda de mesa                                           |
 | POST   | `/api/comandas/balcao`                     | Venda de balcão                                                    |
 | GET/PUT| `/api/comandas/{id}`                       | Detalhe e atualização                                              |
 | POST   | `/api/comandas/{id}/atendimento`           | Registra que a mesa foi atendida                                   |
+| POST/DELETE | `/api/comandas/{id}/solicitacao-fechamento` | Pede o fechamento da conta; desfaz o pedido                  |
+| GET    | `/api/comandas/solicitacoes-fechamento`    | Contas à espera do fechamento (com `COMANDAS_FECHAR`)              |
 | POST   | `/api/comandas/{id}/itens`                 | Lança um item                                                      |
 | POST   | `/api/comandas/{id}/itens/{itemId}/quantidade` | Altera a quantidade                                            |
 | DELETE | `/api/comandas/{id}/itens/{itemId}`        | Cancela o item                                                     |

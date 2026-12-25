@@ -5,6 +5,8 @@ public enum Acao {
     CONSULTAR,
     INCLUIR,
     ALTERAR,
+    /** Fechar a conta, vender no balcão e cancelar comanda aberta. Só existe em COMANDAS. */
+    FECHAR,
     /** Excluir, cancelar, estornar, ativar e inativar. */
     EXCLUIR
 }

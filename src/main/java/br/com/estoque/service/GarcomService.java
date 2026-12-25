@@ -140,6 +140,15 @@ public class GarcomService {
         return ExtratoResponse.of(m, g.salarioEm(m), comissoes, descontos);
     }
 
+    /** Só o do garçom ligado ao login: quem pede não escolhe de quem é. */
+    public ExtratoResponse meuExtrato(Long usuarioId, YearMonth mes) {
+        Garcom g = usuario(usuarioId).getGarcom();
+        if (g == null) {
+            throw new RegraNegocioException("Seu usuário não está ligado a um garçom");
+        }
+        return extrato(g.getId(), mes);
+    }
+
     // ---------- Apoio ----------
 
     private void aplicar(Garcom g, GarcomRequest req) {

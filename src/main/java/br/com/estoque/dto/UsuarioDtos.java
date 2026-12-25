@@ -30,7 +30,10 @@ public final class UsuarioDtos {
             String senha,
 
             @NotNull(message = "Perfil é obrigatório")
-            Long perfilId
+            Long perfilId,
+
+            /** Garçom que vai usar este login; null se não for um garçom. */
+            Long garcomId
     ) {
     }
 
@@ -48,7 +51,10 @@ public final class UsuarioDtos {
             Long perfilId,
 
             @NotNull(message = "Ativo é obrigatório")
-            Boolean ativo
+            Boolean ativo,
+
+            /** Garçom que usa este login; null desfaz a ligação. */
+            Long garcomId
     ) {
     }
 
@@ -60,11 +66,11 @@ public final class UsuarioDtos {
     }
 
     /** @param perfil nome do perfil de acesso */
-    public record UsuarioResponse(Long id, String nome, String email, Long perfilId, String perfil, boolean ativo,
-                                  OffsetDateTime criadoEm) {
+    public record UsuarioResponse(Long id, String nome, String email, Long perfilId, String perfil, Ref garcom,
+                                  boolean ativo, OffsetDateTime criadoEm) {
         public static UsuarioResponse from(Usuario u) {
             return new UsuarioResponse(u.getId(), u.getNome(), u.getEmail(), u.getPerfil().getId(),
-                    u.getPerfil().getNome(), u.isAtivo(), u.getCriadoEm());
+                    u.getPerfil().getNome(), refGarcom(u), u.isAtivo(), u.getCriadoEm());
         }
     }
 
@@ -79,12 +85,19 @@ public final class UsuarioDtos {
     public record ModoEscuroRequest(@NotNull(message = "Informe o modo") Boolean modoEscuro) {
     }
 
-    /** @param permissoes o que o usuário pode fazer, no formato MODULO_ACAO (ex.: PRODUTOS_CONSULTAR) */
+    private static Ref refGarcom(Usuario u) {
+        return u.getGarcom() == null ? null : new Ref(u.getGarcom().getId(), u.getGarcom().getNome());
+    }
+
+    /**
+     * @param garcom     garçom ligado a este login, ou null
+     * @param permissoes o que o usuário pode fazer, no formato MODULO_ACAO (ex.: PRODUTOS_CONSULTAR)
+     */
     public record UsuarioLogadoResponse(Long id, String nome, String email, String perfil, boolean admin,
-                                        boolean modoEscuro, List<String> permissoes) {
+                                        boolean modoEscuro, Ref garcom, List<String> permissoes) {
         public static UsuarioLogadoResponse from(Usuario u) {
             return new UsuarioLogadoResponse(u.getId(), u.getNome(), u.getEmail(), u.getPerfil().getNome(),
-                    u.getPerfil().isAdmin(), u.isModoEscuro(),
+                    u.getPerfil().isAdmin(), u.isModoEscuro(), refGarcom(u),
                     u.getPerfil().getPermissoes().stream().map(Permissao::codigo).sorted().toList());
         }
     }

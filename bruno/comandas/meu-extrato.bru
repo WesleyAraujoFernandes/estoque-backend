@@ -1,0 +1,16 @@
+meta {
+  name: Meu extrato
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/garcons/meu-extrato
+  body: none
+  auth: inherit
+}
+
+docs {
+  Só funciona para um usuário ligado a um garçom (422 para os demais).
+  Outro mês: ?mes=2026-11
+}

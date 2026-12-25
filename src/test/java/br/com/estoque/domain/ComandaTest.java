@@ -65,6 +65,34 @@ class ComandaTest {
         assertThatThrownBy(() -> comanda.registrarAtendimento()).isInstanceOf(RegraNegocioException.class);
     }
 
+    @Test
+    void solicitacaoDeFechamentoGuardaOPrimeiroHorario() {
+        assertThatThrownBy(() -> comanda.solicitarFechamento(null))
+                .isInstanceOf(RegraNegocioException.class).hasMessageContaining("não tem itens");
+        ReflectionTestUtils.setField(comanda.lancarItem(pao, 5, null, null), "id", 9L);
+
+        assertThat(atendeu(() -> comanda.solicitarFechamento(null))).isTrue();
+        OffsetDateTime primeiro = comanda.getFechamentoSolicitadoEm();
+        comanda.solicitarFechamento(null);
+        assertThat(comanda.getFechamentoSolicitadoEm()).isNotNull().isEqualTo(primeiro);
+
+        // Pedido novo não desfaz a solicitação; ficar sem itens, sim
+        comanda.alterarQuantidadeItem(9L, 1, null);
+        assertThat(comanda.getFechamentoSolicitadoEm()).isEqualTo(primeiro);
+        comanda.cancelarItem(9L, null);
+        assertThat(comanda.getFechamentoSolicitadoEm()).isNull();
+    }
+
+    @Test
+    void solicitacaoDeFechamentoSoEmComandaAberta() {
+        comanda.lancarItem(pao, 5, null, null);
+        comanda.solicitarFechamento(null);
+        comanda.desfazerSolicitacaoDeFechamento();
+        assertThat(comanda.getFechamentoSolicitadoEm()).isNull();
+        comanda.cancelar("desistiu", null);
+        assertThatThrownBy(() -> comanda.solicitarFechamento(null)).isInstanceOf(RegraNegocioException.class);
+    }
+
     /** Faz de conta que a mesa está há uma hora sem atendimento e diz se a ação zerou o tempo. */
     private boolean atendeu(Runnable acao) {
         OffsetDateTime antes = OffsetDateTime.now().minusHours(1);
