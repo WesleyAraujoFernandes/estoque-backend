@@ -33,6 +33,7 @@ const CLIENTE_TESTES = 'estoque-testes';
 const CLIENTE_BACKEND = 'estoque-backend';
 const ESCOPO_API = 'estoque-api';
 const TEMA = 'stockonyou';
+const FLUXO_RECUPERAR = 'stockonyou recuperar senha';
 
 let token;
 
@@ -133,6 +134,44 @@ async function configurarRealm() {
   // "Esqueci minha senha" entra no sistema sem pedir a senha nova.
   const trocaSenha = await chamar('GET', '/authentication/required-actions/UPDATE_PASSWORD');
   await chamar('PUT', '/authentication/required-actions/UPDATE_PASSWORD', { ...trocaSenha, enabled: true });
+
+  await configurarRecuperacao();
+
+  // Verificação em duas etapas: opcional, cada usuário ativa e desativa a sua em /conta/verificacao
+  for (const acao of ['CONFIGURE_TOTP', 'delete_credential']) {
+    const atual = await chamar('GET', `/authentication/required-actions/${acao}`);
+    await chamar('PUT', `/authentication/required-actions/${acao}`, { ...atual, enabled: true, defaultAction: false });
+  }
+}
+
+/**
+ * "Esqueci minha senha" de quem usa a verificação em duas etapas: pede o código do celular. O fluxo original
+ * deixa cadastrar outro celular só com o link do e-mail, o que anularia a verificação.
+ */
+async function configurarRecuperacao() {
+  const fluxo = `/authentication/flows/${encodeURIComponent(FLUXO_RECUPERAR)}`;
+  if (!(await chamar('GET', '/authentication/flows')).some((f) => f.alias === FLUXO_RECUPERAR)) {
+    await chamar('POST', '/authentication/flows/reset%20credentials/copy', { newName: FLUXO_RECUPERAR });
+  }
+  const etapas = () => chamar('GET', `${fluxo}/executions`);
+  const daEtapa = (lista, provedor) => lista.find((e) => e.providerId === provedor);
+  let lista = await etapas();
+  if (!daEtapa(lista, 'auth-otp-form')) {
+    // O código entra no mesmo grupo da condição "usuário tem a verificação ativada"
+    const condicao = lista.indexOf(daEtapa(lista, 'conditional-user-configured'));
+    const grupo = lista.slice(0, condicao).reverse().find((e) => e.authenticationFlow);
+    await chamar('POST', `/authentication/flows/${encodeURIComponent(grupo.displayName)}/executions/execution`, {
+      provider: 'auth-otp-form',
+    });
+    lista = await etapas();
+  }
+  const codigo = daEtapa(lista, 'auth-otp-form');
+  if (codigo.requirement !== 'REQUIRED') {
+    await chamar('PUT', `${fluxo}/executions`, { ...codigo, requirement: 'REQUIRED' });
+  }
+  const trocarCelular = daEtapa(lista, 'reset-otp');
+  if (trocarCelular) await chamar('DELETE', `/authentication/executions/${trocarCelular.id}`);
+  await chamar('PUT', '', { resetCredentialsFlow: FLUXO_RECUPERAR });
 }
 
 /** Escopo que põe a API como destinatária (aud) do token; a API recusa token sem isso. */

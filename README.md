@@ -119,6 +119,9 @@ Authorization: Bearer <token>
 - **Keycloak:** guarda a senha, faz o login e bloqueia por alguns minutos depois de 5 senhas erradas.
 - **Sistema:** guarda nome, e-mail, perfil e situação. O cadastro continua em `/api/usuarios` e é repetido
   no Keycloak; `usuario.keycloak_id` liga os dois. Uma conta do realm sem cadastro aqui não entra.
+- **Verificação em duas etapas:** opcional. Cada usuário liga e desliga a sua em `/conta/verificacao`, na tela, e o login
+  passa a pedir o código do aplicativo autenticador. Quem usa também precisa do código no "Esqueci minha senha". Se a
+  pessoa perdeu o celular, um ADMIN remove a verificação no cadastro dela.
 - **Token:** vale 5 minutos e é renovado pelo frontend. A sessão termina após 8 horas sem uso ou 12 no total.
 
 ### Configurar o Keycloak
@@ -129,7 +132,8 @@ Com o Keycloak no ar (contêiner `keycloak-estoque`, porta 8091) e o Node instal
 node keycloak/configurar.js
 ```
 
-O script cria ou corrige o realm e os clientes, e pode ser repetido. A chave que o backend usa para cadastrar
+O script cria ou corrige o realm e os clientes, e pode ser repetido. Se o administrador do Keycloak usa código no
+celular, informe o do momento em `KEYCLOAK_ADMIN_CODIGO`. A chave que o backend usa para cadastrar
 usuários fica em `keycloak.properties`, fora do Git; em produção, use `KEYCLOAK_CLIENT_SECRET`.
 As telas de login têm o visual do StockOnYou (tema em `keycloak/temas/stockonyou`), que o script copia para o
 contêiner. Na instalação de `rede/`, o tema já fica ligado ao contêiner: depois de alterá-lo, execute `rede/instalar.ps1`.
@@ -212,6 +216,9 @@ Todas exigem o token, menos `POST /api/avisos-estoque/confirmar-link`. A lista c
 | GET/POST       | `/api/usuarios`            | Lista e cria (ADMIN)                                     |
 | GET/PUT        | `/api/usuarios/{id}`       | Detalhe; altera nome, e-mail, perfil e situação (ADMIN)  |
 | PATCH          | `/api/usuarios/{id}/senha` | Define uma senha provisória (ADMIN)                      |
+| GET            | `/api/usuarios/verificacao` | Ids de quem usa a verificação em duas etapas (ADMIN)    |
+| DELETE         | `/api/usuarios/{id}/verificacao` | Remove a de quem perdeu ou trocou o celular (ADMIN) |
+| GET            | `/api/auth/verificacao`    | Se o usuário logado usa a verificação                    |
 | GET/POST       | `/api/perfis`              | Lista e cria perfis de acesso (ADMIN)                    |
 | GET            | `/api/perfis/modulos`      | Módulos e ações que podem ser liberados (ADMIN)          |
 | GET/PUT/DELETE | `/api/perfis/{id}`         | Detalhe, altera e exclui (409 se houver usuários) (ADMIN)|

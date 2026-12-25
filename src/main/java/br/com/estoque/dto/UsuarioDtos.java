@@ -68,6 +68,14 @@ public final class UsuarioDtos {
         }
     }
 
+    /**
+     * Verificação em duas etapas do usuário logado.
+     *
+     * @param autenticadorId identificador no Keycloak, usado para desativar; null se não estiver ativa
+     */
+    public record VerificacaoResponse(boolean ativa, String autenticadorId) {
+    }
+
     /** @param permissoes o que o usuário pode fazer, no formato MODULO_ACAO (ex.: PRODUTOS_CONSULTAR) */
     public record UsuarioLogadoResponse(Long id, String nome, String email, String perfil, boolean admin,
                                         List<String> permissoes) {

@@ -6,6 +6,7 @@ import br.com.estoque.dto.UsuarioDtos.UsuarioAtualizacaoRequest;
 import br.com.estoque.dto.UsuarioDtos.UsuarioCriacaoRequest;
 import br.com.estoque.dto.UsuarioDtos.UsuarioLogadoResponse;
 import br.com.estoque.dto.UsuarioDtos.UsuarioResponse;
+import br.com.estoque.dto.UsuarioDtos.VerificacaoResponse;
 import br.com.estoque.exception.ConflitoException;
 import br.com.estoque.exception.RecursoNaoEncontradoException;
 import br.com.estoque.exception.RegraNegocioException;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 @Transactional(readOnly = true)
@@ -98,11 +100,37 @@ public class UsuarioService {
 
     /** Usado pelo ADMIN: define uma senha provisória, que o usuário troca no próximo acesso. */
     public void redefinirSenha(Long id, String novaSenha) {
-        Usuario usuario = obter(id);
+        keycloak.redefinirSenha(keycloakId(obter(id)), novaSenha);
+    }
+
+    /** Ativar e desativar é na página do Keycloak, que pede a senha de novo. */
+    public VerificacaoResponse verificacao(Long id) {
+        List<String> autenticadores = keycloak.autenticadores(keycloakId(obter(id)));
+        return new VerificacaoResponse(!autenticadores.isEmpty(), autenticadores.stream().findFirst().orElse(null));
+    }
+
+    /** @return ids dos usuários com a verificação em duas etapas ativada */
+    public List<Long> comVerificacao() {
+        Set<String> ativados = keycloak.comVerificacao();
+        return repository.findAll().stream()
+                .filter(u -> u.getKeycloakId() != null && ativados.contains(u.getKeycloakId()))
+                .map(Usuario::getId).toList();
+    }
+
+    /** Usado pelo ADMIN quando a pessoa perdeu ou trocou o celular. */
+    public void removerVerificacao(Long id, Long idLogado) {
+        if (id.equals(idLogado)) {
+            // Por aqui não há nova confirmação da senha
+            throw new RegraNegocioException("Para desativar a sua, use Verificação em duas etapas no menu do usuário");
+        }
+        keycloak.removerVerificacao(keycloakId(obter(id)));
+    }
+
+    private static String keycloakId(Usuario usuario) {
         if (usuario.getKeycloakId() == null) {
             throw new RegraNegocioException("Este usuário ainda não foi levado para o Keycloak. Tente de novo em 1 minuto");
         }
-        keycloak.redefinirSenha(usuario.getKeycloakId(), novaSenha);
+        return usuario.getKeycloakId();
     }
 
     Usuario obter(Long id) {
