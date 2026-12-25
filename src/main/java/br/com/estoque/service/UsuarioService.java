@@ -47,6 +47,11 @@ public class UsuarioService {
         return UsuarioLogadoResponse.from(obter(id));
     }
 
+    @Transactional
+    public void escolherModo(Long id, boolean escuro) {
+        obter(id).escolherModo(escuro);
+    }
+
     /** A senha é provisória: o Keycloak pede a troca no primeiro acesso. */
     @Transactional
     public UsuarioResponse criar(UsuarioCriacaoRequest req) {

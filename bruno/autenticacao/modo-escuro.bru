@@ -1,0 +1,21 @@
+meta {
+  name: Escolher modo escuro ou claro
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/auth/modo-escuro
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "modoEscuro": true
+  }
+}
+
+assert {
+  res.status: eq 204
+}

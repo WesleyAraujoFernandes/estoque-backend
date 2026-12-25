@@ -35,6 +35,10 @@ public class Usuario {
     @Column(name = "keycloak_id", length = 36)
     private String keycloakId;
 
+    /** Aparência escolhida no interruptor da tela; vale em qualquer aparelho em que ele entrar. */
+    @Column(name = "modo_escuro", nullable = false)
+    private boolean modoEscuro = true;
+
     protected Usuario() {
     }
 
@@ -66,6 +70,10 @@ public class Usuario {
         this.keycloakId = keycloakId;
     }
 
+    public void escolherModo(boolean escuro) {
+        this.modoEscuro = escuro;
+    }
+
     public boolean isAdminAtivo() {
         return ativo && perfil.isAdmin();
     }
@@ -75,6 +83,7 @@ public class Usuario {
     public String getEmail() { return email; }
     public Perfil getPerfil() { return perfil; }
     public boolean isAtivo() { return ativo; }
+    public boolean isModoEscuro() { return modoEscuro; }
     public String getKeycloakId() { return keycloakId; }
     public OffsetDateTime getCriadoEm() { return criadoEm; }
     public OffsetDateTime getAtualizadoEm() { return atualizadoEm; }
